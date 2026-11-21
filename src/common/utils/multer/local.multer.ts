@@ -2,19 +2,12 @@ import multer from 'multer';
 import { Request } from 'express';
 import { fileTypeFromBuffer } from 'file-type';
 import { randomUUID } from 'node:crypto';
-import {
-    readFile,
-    //  unlink 
-} from 'node:fs/promises';
+import { readFile, unlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { BadRequestException } from '../../exception';
-import { FileType } from '../../types';
 import { StorageApproachEnum } from '../../enum';
+import { FileType } from '../../types';
+import { BadRequestException } from '../../exception';
 
-export const fileValidation = {
-    image: ["image/png", "image/jpeg", "image/gif"],
-    files: ["application/pdf", "application/json"]
-}
 
 export const localFileUpload = ({
     maxFileSize = 2,
@@ -41,14 +34,19 @@ const processFile = async ({
     file,
     validation = []
 }: { file: FileType, validation: string[] }) => {
-    let buffer;
-    if (file.path) buffer = await readFile(file.path);
-    const result = await fileTypeFromBuffer(file.buffer || buffer as Buffer)
+    if (file.path) {
+        file.buffer = await readFile(file.path);
+    }
+    const result = await fileTypeFromBuffer(file.buffer)
     if (!result || !validation.includes(result.mime)) {
-        // if (file.path) unlink(file.path)
+        if (file.path) {
+            await unlink(file.path)
+        }
         throw new BadRequestException(`Invalid file type. Allowed types: ${validation.join(", ")}`)
     } else {
-        // if (file.path) unlink(file.path);        
+        if (file.path) {
+            await unlink(file.path)
+        }
         return file
     }
 }

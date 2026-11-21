@@ -1,11 +1,10 @@
 import { Router } from 'express';
 import type { Request, Response, NextFunction } from 'express';
 import { ResponseFormatter, validation, authentication } from '../../middleware';
-import { issuerLink } from '../../common/utils';
-import { TokenTypeEnum } from '../../common/enum';
 import authService from './auth.service';
 import { confirmEmailSchema, loginSchema, logoutSchema, resendConfirmEmailSchema, resetPasswordSchema, signupOrLoginWithGoogleSchema, signupSchema } from './auth.validation';
-
+import { issuerLink } from '../../common/utils';
+import { TokenTypeEnum } from '../../common/enum';
 const router = Router({ strict: true, caseSensitive: true });
 
 router.post("/signup",
@@ -19,8 +18,10 @@ router.post("/signup",
 router.post("/signup-login-with-gmail",
     validation(signupOrLoginWithGoogleSchema),
     ResponseFormatter(async (req: Request, res: Response, next: NextFunction) => {
-        const issuer = issuerLink(req.protocol, req.host)
-        const { status, message, data } = await authService.signupOrLoginWithGoogle(req.body, issuer)
+        const { status, message, data } = await authService.signupOrLoginWithGoogle(
+            req.validated.body,
+            issuerLink(req.protocol, req.host)
+        )
         return { status, message, data }
     })
 )
@@ -68,8 +69,10 @@ router.post("/reset-forgot-password",
 router.post("/login",
     validation(loginSchema),
     ResponseFormatter(async (req: Request, res: Response, next: NextFunction) => {
-        const issuer = issuerLink(req.protocol, req.host)
-        const data = await authService.login(req.validated.body, issuer)
+        const data = await authService.login(
+            req.validated.body,
+            issuerLink(req.protocol, req.host)
+        )
         return { message: "Successfully logged in.", data }
     })
 )
@@ -77,8 +80,12 @@ router.post("/login",
 router.post("/rotate-token",
     authentication(TokenTypeEnum.REFRESH),
     ResponseFormatter(async (req: Request, res: Response, next: NextFunction) => {
-        const issuer = issuerLink(req.protocol, req.host)
-        const data = await authService.rotateToken(req.user, req.payload, issuer)
+        const data = await authService.rotateToken(
+            req.user,
+            req.payload,
+            issuerLink(req.protocol, req.host),
+            req.body
+        )
         return { message: "Successfully logged in.", data }
     })
 )
@@ -87,7 +94,11 @@ router.post("/logout",
     validation(logoutSchema),
     authentication(),
     ResponseFormatter(async (req: Request, res: Response, next: NextFunction) => {
-        const { message } = await authService.logout(req.user, req.payload, req.validated.body)
+        const { message } = await authService.logout(
+            req.user,
+            req.payload,
+            req.validated.body
+        )
         return { message }
     })
 )

@@ -1,15 +1,14 @@
 import jwt, { PrivateKey, PublicKey, Secret, SignOptions, VerifyOptions } from 'jsonwebtoken';
 import { randomUUID } from 'node:crypto';
-import { RoleUserEnum, TokenTypeEnum } from '../enum';
 import { ACCESS_TOKEN_EXPIRES_IN, ADMIN_ACCESS_TOKEN_SIGNATURE, ADMIN_REFRESH_TOKEN_SIGNATURE, REFRESH_TOKEN_EXPIRES_IN, USER_ACCESS_TOKEN_SIGNATURE, USER_REFRESH_TOKEN_SIGNATURE } from '../../config';
-import { BadRequestException, NotFoundException, UnauthorizedException } from '../exception';
-import { userRepository, UserRepository } from './../repository';
-import { cacheService, CacheService } from './index';
-import { toObjectID } from '../utils';
-import { HUser } from '../../database/model';
+import { HUser, userRepository, UserRepository } from '../../database';
 import { ILoginResponse } from '../../modules/auth/entities/auth.entities';
-import { JwtPayloadType, UserIdType } from '../types';
-import { ISigntures } from '../interface';
+import { cacheService, CacheService } from './index';
+import { RoleUserEnum, TokenTypeEnum } from '../enum';
+import { JwtPayloadType, IdType } from '../types';
+import { BadRequestException, NotFoundException, UnauthorizedException } from '../exception';
+import { toObjectID } from '../utils';
+import { ISignatures } from '../interface';
 
 export class TokenService {
     private readonly userRepository: UserRepository;
@@ -18,13 +17,13 @@ export class TokenService {
         this.userRepository = userRepository;
         this.cacheService = cacheService;
     }
-    userBaseRevokeTokenKey({ userId }: { userId: UserIdType }): string {
+    userBaseRevokeTokenKey({ userId }: { userId: IdType }): string {
         return `User::${userId.toString()}::RevokeToken`
     }
-    userRevokeTokenKey({ userId, jti }: { userId: UserIdType, jti: string }): string {
+    userRevokeTokenKey({ userId, jti }: { userId: IdType, jti: string }): string {
         return `${this.userBaseRevokeTokenKey({ userId })}::${jti}`
     }
-    private getTokenSignatures({ role = RoleUserEnum.USER }: { role: RoleUserEnum }): ISigntures {
+    private getTokenSignatures({ role = RoleUserEnum.USER }: { role: RoleUserEnum }): ISignatures {
         let signatures;
         switch (role) {
             case RoleUserEnum.ADMIN:
@@ -52,8 +51,12 @@ export class TokenService {
         role: RoleUserEnum
     }): string {
         const { accessSignature, refreshSignature } = this.getTokenSignatures({ role })
-        if (tokenType === TokenTypeEnum.ACCESS) return accessSignature;
-        if (tokenType === TokenTypeEnum.REFRESH) return refreshSignature;
+        if (tokenType === TokenTypeEnum.ACCESS) {
+            return accessSignature;
+        }
+        if (tokenType === TokenTypeEnum.REFRESH) {
+            return refreshSignature;
+        }
         throw new BadRequestException("Invalid token type.")
     }
     private async createToken({
@@ -78,6 +81,7 @@ export class TokenService {
     }): Promise<JwtPayloadType> {
         return jwt.verify(token, secret, options) as JwtPayloadType
     }
+
     async createLoginCredentials({
         user,
         issuer,
@@ -113,6 +117,7 @@ export class TokenService {
         })
         return { accessToken, refreshToken }
     }
+
     async decodeToken({
         token,
         tokenType = TokenTypeEnum.ACCESS
@@ -145,13 +150,16 @@ export class TokenService {
         const user = await this.userRepository.findById({
             id: toObjectID(payload.sub),
         })
-        if (!user) throw new NotFoundException("User not found.");
+        if (!user) {
+            throw new NotFoundException("User not found.");
+        }
 
         if (user.changeCredentialsTime && user.changeCredentialsTime.getTime() > payload.iat * 1000) {
             throw new UnauthorizedException("Token has been revoked, please login again.")
         }
         return { user, payload }
     }
+
     async createRevokeToken({ payload }: { payload: JwtPayloadType }) {
         if (!payload.sub || !payload.jti || typeof payload.iat !== "number") {
             throw new BadRequestException("Missing token payload.")

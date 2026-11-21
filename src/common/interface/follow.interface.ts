@@ -1,7 +1,7 @@
-import { UserIdTypeObject } from '../types';
+import { ObjectIdType } from '../types';
 export interface IFollow {
-    follower: UserIdTypeObject;
-    following: UserIdTypeObject;
+    follower: ObjectIdType;
+    following: ObjectIdType;
     createdAt?: string;
     updatedAt?: string;
 }

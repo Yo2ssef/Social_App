@@ -18,3 +18,4 @@ __exportStar(require("./signup.dto"), exports);
 __exportStar(require("./confirm-email.dto"), exports);
 __exportStar(require("./reset-password.dto"), exports);
 __exportStar(require("./login.dto"), exports);
+__exportStar(require("./log-out.dto"), exports);

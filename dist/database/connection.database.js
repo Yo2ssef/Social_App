@@ -15,6 +15,7 @@ const bootStrap = async (app, port) => {
         await model_1.FollowModel.syncIndexes();
         await model_1.PostModel.syncIndexes();
         await model_1.CommentModel.syncIndexes();
+        await model_1.NotificationModel.syncIndexes();
         app.listen(port, () => console.log(`Server is running http://localhost:${port}....`));
     }
     catch (error) {

@@ -1,9 +1,20 @@
-import { UserIdTypeObject } from '../types';
-import { IImage } from './index';
+import { PrivacyEnum, ReactionEnum } from '../enum';
+import { ObjectIdType } from '../types';
+export interface IReaction {
+    createdBy: ObjectIdType;
+    reaction: ReactionEnum;
+    createdAt?: string;
+    updatedAt?: string;
+}
 export interface IPost {
-    createdBy: UserIdTypeObject;
+    _id?: ObjectIdType;
+    createdBy: ObjectIdType;
     content?: string;
-    attachments?: IImage[];
+    attachments?: string[];
+    mentions?: ObjectIdType[];
+    reactions?: IReaction[];
+    privacy?: PrivacyEnum;
+    allowShare: boolean;
     createdAt?: string;
     updatedAt?: string;
 }

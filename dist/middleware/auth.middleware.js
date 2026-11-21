@@ -1,8 +1,8 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.authorization = exports.authentication = void 0;
-const enum_1 = require("../common/enum");
 const auth_validation_1 = require("../modules/auth/auth.validation");
+const enum_1 = require("../common/enum");
 const exception_1 = require("../common/exception");
 const service_1 = require("../common/service");
 const authentication = (tokenType = enum_1.TokenTypeEnum.ACCESS) => {

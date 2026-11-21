@@ -3,10 +3,10 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.suggestionsSchema = exports.coverImageSchema = exports.userProfileImageSchema = exports.allUsersSchema = exports.getUserSchema = exports.userDataSchemaToUpdate = exports.tokenSchema = void 0;
+exports.getNotificationSchema = exports.getFollowSchema = exports.suggestionsSchema = exports.coverImageSchema = exports.userProfileImageSchema = exports.allUsersSchema = exports.getUserSchema = exports.userDataSchemaToUpdate = exports.tokenSchema = void 0;
 const zod_1 = __importDefault(require("zod"));
 const utils_1 = require("../../common/utils");
-const { userName, phone, dateOfBirth, gender, jwt, id, file } = utils_1.generalValidationFields;
+const { userName, phone, dateOfBirth, gender, jwt, id, file, page, limit } = utils_1.generalValidationFields;
 const tokenSchema = (lang) => {
     return zod_1.default.object({
         token: jwt(lang)
@@ -36,8 +36,8 @@ const allUsersSchema = (lang) => {
     return zod_1.default.object({
         query: zod_1.default.strictObject({
             userName: zod_1.default.string().min(3).max(20).regex(/^[a-zA-Z]+(?: [a-zA-Z]+)?$/).optional(),
-            page: zod_1.default.coerce.number().default(1),
-            limit: zod_1.default.coerce.number().default(5)
+            page: page(lang),
+            limit: limit(lang)
         })
     });
 };
@@ -57,8 +57,29 @@ exports.coverImageSchema = coverImageSchema;
 const suggestionsSchema = (lang) => {
     return zod_1.default.object({
         query: zod_1.default.strictObject({
-            limit: zod_1.default.coerce.number().default(5).optional()
+            limit: limit(lang)
         })
     });
 };
 exports.suggestionsSchema = suggestionsSchema;
+const getFollowSchema = (lang) => {
+    return zod_1.default.object({
+        params: zod_1.default.strictObject({
+            id: id(lang)
+        }),
+        query: zod_1.default.strictObject({
+            page: page(lang),
+            limit: limit(lang)
+        })
+    });
+};
+exports.getFollowSchema = getFollowSchema;
+const getNotificationSchema = (lang) => {
+    return zod_1.default.object({
+        query: zod_1.default.strictObject({
+            page: page(lang),
+            limit: limit(lang)
+        })
+    });
+};
+exports.getNotificationSchema = getNotificationSchema;

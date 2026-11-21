@@ -1,6 +1,29 @@
 import mongoose, { HydratedDocument } from 'mongoose';
-import { IPost } from '../../common/interface';
-import { imageConstants } from '../../common/utils';
+import { IPost, IReaction } from '../../common/interface';
+import { PrivacyEnum, ReactionEnum } from '../../common/enum';
+const reactionSchema = new mongoose.Schema<IReaction>(
+    {
+        createdBy: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+            required: true
+        },
+        reaction: {
+            type: String,
+            enum: ReactionEnum,
+            default: ReactionEnum.LIKE
+        }
+    },
+    {
+        timestamps: true,
+        id: false,
+        toJSON: { virtuals: true },
+        toObject: { virtuals: true },
+        optimisticConcurrency: true,
+        versionKey: "versionData",
+        collection: "REACTION_DB"
+    }
+)
 const postSchema = new mongoose.Schema<IPost>(
     {
         createdBy: {
@@ -14,7 +37,18 @@ const postSchema = new mongoose.Schema<IPost>(
             maxLength: 50000,
             required: function (): boolean { return !this.attachments?.length; }
         },
-        attachments: [imageConstants],
+        attachments: [String],
+        mentions: [{
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User"
+        }],
+        allowShare: Boolean,
+        privacy: {
+            type: Number,
+            enum: PrivacyEnum,
+            default: PrivacyEnum.PUBLIC
+        },
+        reactions: [reactionSchema]
     },
     {
         timestamps: true,
@@ -26,6 +60,7 @@ const postSchema = new mongoose.Schema<IPost>(
         collection: "POST_DB"
     }
 )
+
 postSchema.virtual("comments", {
     ref: "Comment",
     localField: "_id",

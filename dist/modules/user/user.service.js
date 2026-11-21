@@ -3,17 +3,21 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.UserService = void 0;
 const enum_1 = require("../../common/enum");
 const exception_1 = require("../../common/exception");
-const repository_1 = require("../../common/repository");
-const utils_1 = require("../../common/utils");
 const service_1 = require("../../common/service");
+const utils_1 = require("../../common/utils");
+const database_1 = require("../../database");
 class UserService {
     userRepository;
     followRepository;
     cloudService;
+    notificationService;
+    notificationRepository;
     constructor() {
-        this.userRepository = repository_1.userRepository;
-        this.followRepository = repository_1.followRepository;
+        this.userRepository = database_1.userRepository;
+        this.followRepository = database_1.followRepository;
         this.cloudService = service_1.cloudService;
+        this.notificationRepository = database_1.notificationRepository;
+        this.notificationService = service_1.notificationService;
     }
     selectsUserList() {
         return "_id firstName lastName image coverImage isPrivate";
@@ -24,60 +28,71 @@ class UserService {
     selectsAdminUserList() {
         return "_id firstName lastName email gender role provider phone dateOfBirth coverImage isPrivate createdAt updatedAt confirmEmail userName";
     }
-    async getFollowersAndFollowing(user) {
-        const followers = await this.followRepository.find({
-            filter: { following: user._id },
-            options: {
-                populate: { path: "follower", select: this.selectsUserList() },
-                lean: true
-            },
-            select: "following createdAt -_id"
-        }) ?? [];
-        const following = await this.followRepository.find({
-            filter: { follower: user._id },
-            options: {
-                populate: { path: "following", select: this.selectsUserList() },
-                lean: true
-            },
-            select: "following createdAt -_id"
-        }) ?? [];
-        return {
-            followers: followers?.map(ele => ({ ...ele.follower, followAt: ele.createdAt })),
-            following: following?.map(ele => ({ ...ele.following, followingAt: ele.createdAt }))
-        };
+    async getFollowersAndFollowingCount(userId) {
+        const [followers, following] = await Promise.all([
+            this.followRepository.countDocuments({
+                filter: {
+                    following: userId
+                }
+            }),
+            this.followRepository.countDocuments({
+                filter: {
+                    follower: userId
+                }
+            })
+        ]);
+        return { followers, following };
+    }
+    async checkFollowListAccess(id, user) {
+        if (id === user._id.toString()) {
+            return;
+        }
+        const account = await this.userRepository.findById({
+            id: (0, utils_1.toObjectID)(id)
+        });
+        if (!account) {
+            throw new exception_1.NotFoundException("User not found.");
+        }
+        if (account.isPrivate) {
+            return { message: "This account is private. You can't access this list." };
+        }
+        return;
     }
     async uploadProfileImage(file, user) {
-        if (user.image?.idImage) {
-            await this.cloudService.deleteAsset(user.image?.idImage);
-        }
-        const avatar = await this.cloudService.uploadImage({
+        const avatar = await this.cloudService.uploadAsset({
             file,
-            nameFolder: `profile/${user._id}/avatar`
+            path: `Users/${user._id.toString()}/Profile/Avatar`
         });
+        const oldImageKey = user.image;
         user.image = avatar;
         await user.save();
+        if (oldImageKey) {
+            await this.cloudService.deleteAsset({ Key: oldImageKey });
+        }
         return user;
     }
     async uploadCoverImage(files, user) {
-        if (user.coverImage?.length) {
-            await this.cloudService.deleteAssets(user.coverImage);
-        }
-        const coverImages = files?.length
-            ? await this.cloudService.uploadImages({ files, nameFolder: `profile/${user._id}/cover` })
-            : [];
+        const coverImages = await this.cloudService.uploadAssets({
+            files,
+            path: `Users/${user._id.toString()}/Profile/CoverImage`
+        });
+        const oldCoverImagesKeys = user.coverImage;
         user.coverImage = coverImages;
         await user.save();
+        if (oldCoverImagesKeys?.length) {
+            await this.cloudService.deleteAssets({ Keys: oldCoverImagesKeys });
+        }
         return user;
     }
     async profile(user) {
-        const { followers, following } = await this.getFollowersAndFollowing(user);
+        const count = await this.getFollowersAndFollowingCount(user._id);
         user.password = undefined;
-        return { user, followers, following };
+        return { user, ...count };
     }
-    async update({ userName, phone, gender, dateOfBirth }, { _id }) {
+    async update(data, { _id }) {
         const user = await this.userRepository.findByIdAndUpdate({
             id: _id,
-            update: { userName, phone, gender, dateOfBirth }
+            update: { ...data }
         });
         return user;
     }
@@ -86,29 +101,34 @@ class UserService {
             filter: userName ? {
                 $expr: {
                     $regexMatch: {
-                        input: { $concat: [{ $ifNull: ["$firstName", ""] }, " ", { $ifNull: ["$lastName", ""] }] },
+                        input: {
+                            $concat: [
+                                { $ifNull: ["$firstName", ""] }, " ", { $ifNull: ["$lastName", ""] }
+                            ]
+                        },
                         regex: userName, options: "i"
                     }
                 }
             } : {},
             select: user.role === enum_1.RoleUserEnum.USER ?
-                this.selectsUserList()
-                : this.selectsAdminUserList(),
+                this.selectsUserList() :
+                this.selectsAdminUserList(),
             page,
             limit
         });
         return users;
     }
     async getUser({ id }, user) {
-        if (id === user._id.toString())
+        if (id === user._id.toString()) {
             return this.profile(user);
+        }
         const account = await this.userRepository.findById({
             id: (0, utils_1.toObjectID)(id),
             select: this.selectsPublicProfile(),
         });
-        if (!account)
+        if (!account) {
             throw new exception_1.NotFoundException("User not found.");
-        const { followers, following } = await this.getFollowersAndFollowing(account);
+        }
         if (account?.isPrivate) {
             return {
                 account: {
@@ -122,11 +142,18 @@ class UserService {
                 }
             };
         }
-        return { account, followers, following };
+        const count = await this.getFollowersAndFollowingCount((0, utils_1.toObjectID)(id));
+        return { account, ...count };
     }
     async follow({ id }, user) {
         if (id === user._id.toString()) {
             throw new exception_1.NotFoundException("You can't follow yourself.");
+        }
+        const account = await this.userRepository.findById({
+            id: (0, utils_1.toObjectID)(id)
+        });
+        if (!account) {
+            throw new exception_1.NotFoundException("User not found.");
         }
         const existingFollow = await this.followRepository.findOneAndDelete({
             filter: {
@@ -138,12 +165,82 @@ class UserService {
             return { status: 200, followed: false, message: "Unfollowed successfully." };
         }
         await this.followRepository.createOne({
-            data: {
-                follower: user._id,
-                following: id
-            }
+            data: { follower: user._id, following: account._id }
         });
+        const tokens = await this.notificationService.getFCMsByUser({ userId: account._id });
+        await Promise.all([
+            this.notificationService.sendNotifications({
+                tokens,
+                notification: {
+                    title: `${user.firstName} ${user.lastName} followed you.`,
+                    body: "Check out their profile and see what they're up to!",
+                }
+            }),
+            this.notificationRepository.createOne({
+                data: {
+                    senderId: user._id,
+                    recipientId: account._id,
+                    typeNotification: enum_1.NotificationTypeEnum.FOLLOW,
+                    targetId: user._id,
+                    contentNotification: `${user.firstName} ${user.lastName} followed you.`
+                }
+            })
+        ]);
         return { status: 201, followed: true, message: "Followed successfully." };
+    }
+    async getFollowers({ id }, { page, limit }, user) {
+        const checkFollow = await this.checkFollowListAccess(id, user);
+        if (checkFollow?.message) {
+            return { message: checkFollow.message };
+        }
+        const result = await this.followRepository.paginate({
+            filter: { following: (0, utils_1.toObjectID)(id) },
+            select: "follower createdAt -_id",
+            options: {
+                populate: {
+                    path: "follower",
+                    select: this.selectsUserList()
+                },
+                lean: true,
+                sort: { createdAt: -1, _id: -1 }
+            },
+            page,
+            limit
+        });
+        return {
+            ...result,
+            docs: (result.docs ?? []).map(({ follower, createdAt }) => ({
+                ...follower,
+                followAt: createdAt
+            }))
+        };
+    }
+    async getFollowings({ id }, { page, limit }, user) {
+        const checkFollow = await this.checkFollowListAccess(id, user);
+        if (checkFollow?.message) {
+            return { message: checkFollow.message };
+        }
+        const result = await this.followRepository.paginate({
+            filter: { follower: (0, utils_1.toObjectID)(id) },
+            select: "following createdAt -_id",
+            options: {
+                populate: {
+                    path: "following",
+                    select: this.selectsUserList()
+                },
+                lean: true,
+                sort: { createdAt: -1, _id: -1 }
+            },
+            page,
+            limit
+        });
+        return {
+            ...result,
+            docs: (result.docs ?? []).map(({ following, createdAt }) => ({
+                ...following,
+                followingAt: createdAt
+            }))
+        };
     }
     async suggestions({ limit }, user) {
         const users = await this.userRepository.aggregate({
@@ -165,6 +262,35 @@ class UserService {
             options: ({})
         });
         return users;
+    }
+    async getNotifications({ page = 1, limit = 5 }, user) {
+        return await this.notificationRepository.paginate({
+            filter: {
+                recipientId: user._id
+            },
+            select: "-versionData",
+            page,
+            limit,
+            options: {
+                sort: { createdAt: -1 }
+            }
+        });
+    }
+    async redNotification({ id }, user) {
+        const notification = await this.notificationRepository.findOneAndUpdate({
+            filter: {
+                _id: (0, utils_1.toObjectID)(id),
+                recipientId: user._id,
+                isRead: false
+            },
+            update: {
+                isRead: true
+            }
+        });
+        if (!notification) {
+            throw new exception_1.NotFoundException("Notification not found or already read.");
+        }
+        return notification;
     }
 }
 exports.UserService = UserService;

@@ -1,4 +1,4 @@
-import { HUser } from "../../../database/model";
+import { HUser } from "../../../database";
 export interface ILoginResponse {
     accessToken: string;
     refreshToken: string;

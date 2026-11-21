@@ -8,7 +8,6 @@ const mongoose_1 = __importDefault(require("mongoose"));
 const enum_1 = require("../../common/enum");
 const security_1 = require("../../common/security");
 const exception_1 = require("../../common/exception");
-const utils_1 = require("../../common/utils");
 const userSchema = new mongoose_1.default.Schema({
     firstName: {
         type: String,
@@ -47,8 +46,8 @@ const userSchema = new mongoose_1.default.Schema({
     },
     phone: String,
     dateOfBirth: Date,
-    image: utils_1.imageConstants,
-    coverImage: [utils_1.imageConstants],
+    image: String,
+    coverImage: [String],
     isPrivate: {
         type: Boolean,
         default: false
@@ -69,6 +68,18 @@ userSchema.virtual("userName").set(function (value) {
     this.set({ firstName, lastName });
 }).get(function () {
     return `${this.firstName || ""} ${this.lastName || ""}`;
+});
+userSchema.virtual("followersCount", {
+    ref: "Follow",
+    localField: "_id",
+    foreignField: "following",
+    count: true
+});
+userSchema.virtual("followingCount", {
+    ref: "Follow",
+    localField: "_id",
+    foreignField: "follower",
+    count: true
 });
 userSchema.pre("save", async function () {
     if (this.isModified("password"))

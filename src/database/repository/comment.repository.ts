@@ -1,6 +1,6 @@
 import { DatabaseRepository } from './base.repository';
-import { IComment } from '../interface';
-import { CommentModel } from '../../database/model';
+import { CommentModel } from '../model';
+import { IComment } from '../../common/interface';
 export class CommentRepository extends DatabaseRepository<IComment> {
     constructor() { super(CommentModel) }
 }

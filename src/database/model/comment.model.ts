@@ -1,8 +1,7 @@
 import mongoose, { HydratedDocument } from 'mongoose';
-import { IComment } from '../../common/interface';
 import { PostModel } from './index';
+import { IComment } from '../../common/interface';
 import { BadRequestException } from '../../common/exception';
-import { imageConstants } from '../../common/utils';
 const commentSchema = new mongoose.Schema<IComment>(
     {
         postId: {
@@ -21,7 +20,7 @@ const commentSchema = new mongoose.Schema<IComment>(
             maxLength: 50000,
             required: function (): boolean { return !this.attachment; }
         },
-        attachment: imageConstants,
+        attachment: String,
     },
     {
         timestamps: true,

@@ -18,3 +18,4 @@ __exportStar(require("./user.repository"), exports);
 __exportStar(require("./follow.repository"), exports);
 __exportStar(require("./post.repository"), exports);
 __exportStar(require("./comment.repository"), exports);
+__exportStar(require("./notification.repository"), exports);

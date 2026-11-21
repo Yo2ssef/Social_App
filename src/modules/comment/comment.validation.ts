@@ -1,14 +1,13 @@
 import z from 'zod';
-import { generalValidationFields } from '../../common/utils/validation'
+import { generalValidationFields } from '../../common/utils';
 import { languageEnum } from '../../common/enum';
-const { content, file, id } = generalValidationFields;
+const { content, file, id, page, limit } = generalValidationFields;
 export const createCommentSchema = (lang: languageEnum) => {
     return z.object({
         body: z.strictObject({
             content: content(lang).optional(),
         }),
         file: file({ lang, fieldname: "attachment" }).optional(),
-
         params: z.strictObject({
             id: id(lang)
         })
@@ -26,8 +25,8 @@ export const getCommentsPostSchema = (lang: languageEnum) => {
     return z.object({
         query: z.strictObject({
             id: id(lang),
-            page: z.coerce.number().default(1),
-            limit: z.coerce.number().default(5)
+            page: page(lang),
+            limit: limit(lang)
         })
     })
 }

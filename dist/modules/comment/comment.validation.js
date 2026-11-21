@@ -5,8 +5,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.updateCommentSchema = exports.getCommentSchema = exports.getCommentsPostSchema = exports.createCommentSchema = void 0;
 const zod_1 = __importDefault(require("zod"));
-const validation_1 = require("../../common/utils/validation");
-const { content, file, id } = validation_1.generalValidationFields;
+const utils_1 = require("../../common/utils");
+const { content, file, id, page, limit } = utils_1.generalValidationFields;
 const createCommentSchema = (lang) => {
     return zod_1.default.object({
         body: zod_1.default.strictObject({
@@ -31,8 +31,8 @@ const getCommentsPostSchema = (lang) => {
     return zod_1.default.object({
         query: zod_1.default.strictObject({
             id: id(lang),
-            page: zod_1.default.coerce.number().default(1),
-            limit: zod_1.default.coerce.number().default(5)
+            page: page(lang),
+            limit: limit(lang)
         })
     });
 };

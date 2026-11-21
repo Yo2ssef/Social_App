@@ -1,5 +1,5 @@
 import mongoose, { AggregateOptions, AnyKeys, CreateOptions, DeleteResult, FlattenMaps, HydratedDocument, Model, MongooseBaseQueryOptions, MongooseUpdateQueryOptions, PipelineStage, PopulateOptions, ProjectionType, QueryFilter, QueryOptions, UpdateQuery, UpdateWithAggregationPipeline, UpdateWriteOpResult } from 'mongoose';
-import { IPaginate } from '../interface';
+import { IPaginate } from '../../common/interface';
 export abstract class DatabaseRepository<T> {
     constructor(protected model: Model<T>) { }
 
@@ -60,17 +60,20 @@ export abstract class DatabaseRepository<T> {
         limit?: number
     }): Promise<IPaginate<HydratedDocument<T>>> {
         const skip = (page - 1) * limit
-        const count = await this.countDocuments({})
-        const pages = Math.ceil(count / limit)
-        const docs = await this.find({
-            filter,
-            options: {
-                ...options,
-                skip,
-                limit,
-            },
-            select
-        })
+        const [count, docs] = await Promise.all([
+            this.countDocuments({filter}),
+            this.find({
+                filter,
+                options: {
+                    ...options,
+                    skip,
+                    limit
+                },
+                select
+            })
+        ]);
+
+        const pages = Math.ceil(count / limit);
         return { count, pages, page, limit, docs }
     }
 

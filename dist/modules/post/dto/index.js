@@ -17,3 +17,4 @@ Object.defineProperty(exports, "__esModule", { value: true });
 __exportStar(require("./create-post.dto"), exports);
 __exportStar(require("./get-posts-user.dto"), exports);
 __exportStar(require("./update-post.dto"), exports);
+__exportStar(require("./reaction-post.dto"), exports);

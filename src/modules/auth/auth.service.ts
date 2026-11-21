@@ -1,26 +1,29 @@
 import { OAuth2Client, TokenPayload } from 'google-auth-library';
-import { EmailSubjectEnums, LogoutEnum, ProviderUserEnum } from '../../common/enum';
-import { ConflictException, NotFoundException, TooManyRequestException, UnauthorizedException } from '../../common/exception';
-import { userRepository, UserRepository } from '../../common/repository';
-import { compareHash, hash } from '../../common/security';
-import { cacheService, CacheService, tokenService, TokenService } from '../../common/service';
-import { createNumberOtp, emailEvent } from '../../common/utils';
-import { JwtPayloadType } from '../../common/types';
 import { ACCESS_TOKEN_EXPIRES_IN, WEB_CLIENT_ID } from '../../config';
-import { HUser } from '../../database/model';
+import { HUser, notificationRepository, NotificationRepository, userRepository, UserRepository, } from '../../database';
 import { ILoginResponse, ILogoutResponse, ISignupOrLoginWithGoogleResponse } from './entities/auth.entities';
-import { SignupDto, ConfirmEmailDto, ResetPasswordDto, LoginDto } from './dto';
+import { SignupDto, ConfirmEmailDto, ResetPasswordDto, LoginDto, LogoutDto } from './dto';
+import { cacheService, CacheService, tokenService, TokenService, notificationService, NotificationService } from '../../common/service';
+import { EmailSubjectEnums, LogoutEnum, NotificationTypeEnum, ProviderUserEnum } from '../../common/enum';
+import { JwtPayloadType } from '../../common/types';
+import { ConflictException, NotFoundException, TooManyRequestException, UnauthorizedException } from '../../common/exception';
+import { compareHash, hash } from '../../common/security';
+import { createNumberOtp, emailEvent } from '../../common/utils';
 
 class AuthService {
     private readonly userRepository: UserRepository;
+    private readonly notificationRepository: NotificationRepository;
     private readonly cacheService: CacheService;
-    private readonly client: OAuth2Client
-    private readonly tokenService: TokenService
+    private readonly client: OAuth2Client;
+    private readonly tokenService: TokenService;
+    private readonly notificationService: NotificationService;
     constructor() {
         this.client = new OAuth2Client();
         this.userRepository = userRepository;
+        this.notificationRepository = notificationRepository
         this.cacheService = cacheService;
         this.tokenService = tokenService;
+        this.notificationService = notificationService;
     }
     private getEmailOtpKey({ email, subject }: { email: string, subject: EmailSubjectEnums }): string {
         return `User::${email}::${subject}::Otp`
@@ -166,16 +169,18 @@ class AuthService {
         }
     }
 
-    async signup({ userName, email, password, gender, dateOfBirth, phone }: SignupDto["body"]): Promise<HUser> {
+    async signup(data: SignupDto): Promise<HUser> {
         const existingAccount = await this.userRepository.findOne({
-            filter: { email }
+            filter: { email: data.email }
         })
-        if (existingAccount) throw new ConflictException("Email already exists.");
+        if (existingAccount) {
+            throw new ConflictException("Email already exists.");
+        }
 
         const createdUser = await this.userRepository.createOne({
-            data: { userName, email, password, gender, dateOfBirth, phone }
+            data: { ...data }
         })
-        await this.sendEmailOtp({ email, subject: EmailSubjectEnums.CONFIRM_EMAIL });
+        await this.sendEmailOtp({ email: data.email, subject: EmailSubjectEnums.CONFIRM_EMAIL });
         return createdUser
     }
 
@@ -187,12 +192,14 @@ class AuthService {
                 confirmEmail: { $exists: false }
             }
         })
-        if (!account) throw new ConflictException("Account not found or already confirmed.");
+        if (!account) {
+            throw new ConflictException("Account not found or already confirmed.");
+        }
         await this.sendEmailOtp({ email, subject: EmailSubjectEnums.CONFIRM_EMAIL });
         return;
     }
 
-    async confirmEmail({ email, otp }: ConfirmEmailDto["body"]): Promise<HUser> {
+    async confirmEmail({ email, otp }: ConfirmEmailDto): Promise<HUser> {
         const account = await this.userRepository.findOne({
             filter: {
                 email,
@@ -200,7 +207,9 @@ class AuthService {
                 confirmEmail: { $exists: false }
             }
         })
-        if (!account) throw new NotFoundException("Account not found or already confirmed.");
+        if (!account) {
+            throw new NotFoundException("Account not found or already confirmed.");
+        }
 
         const hashedOtp = await this.cacheService.get({
             key: this.getEmailOtpKey({ email, subject: EmailSubjectEnums.CONFIRM_EMAIL })
@@ -227,11 +236,13 @@ class AuthService {
                 confirmEmail: { $exists: true }
             }
         })
-        if (!account) throw new ConflictException("Account not found or not confirmed.");
+        if (!account) {
+            throw new ConflictException("Account not found or not confirmed.");
+        }
         await this.sendEmailOtp({ email, subject: EmailSubjectEnums.FORGOT_PASSWORD, expiresIn: 180 })
     }
 
-    async verifyPasswordResetCode({ email, otp }: ConfirmEmailDto["body"]): Promise<HUser> {
+    async verifyPasswordResetCode({ email, otp }: ConfirmEmailDto): Promise<HUser> {
         const account = await this.userRepository.findOne({
             filter: {
                 email,
@@ -239,7 +250,9 @@ class AuthService {
                 confirmEmail: { $exists: true }
             }
         })
-        if (!account) throw new NotFoundException("Account not found or not confirmed.");
+        if (!account) {
+            throw new NotFoundException("Account not found or not confirmed.");
+        }
 
         const hashedOtp = await this.cacheService.get({
             key: this.getEmailOtpKey({ email, subject: EmailSubjectEnums.FORGOT_PASSWORD })
@@ -250,14 +263,15 @@ class AuthService {
         return account
     }
 
-    async resetPassword({ email, otp, password }: ResetPasswordDto["body"]): Promise<HUser> {
+    async resetPassword({ email, otp, password }: ResetPasswordDto): Promise<HUser> {
         const account = await this.verifyPasswordResetCode({ email, otp })
         account.password = password
         account.changeCredentialsTime = new Date()
         await account.save()
         const result = await Promise.all([
             this.cacheService.keys({ prefix: this.tokenService.userBaseRevokeTokenKey({ userId: account._id }) }),
-            this.cacheService.keys({ prefix: this.getEmailOtpKey({ email, subject: EmailSubjectEnums.FORGOT_PASSWORD }) })
+            this.cacheService.keys({ prefix: this.getEmailOtpKey({ email, subject: EmailSubjectEnums.FORGOT_PASSWORD }) }),
+            this.notificationService.removeFCMUser({ userId: account._id })
         ])
         await this.cacheService.del({
             key: [...result[0], ...result[1]]
@@ -265,7 +279,7 @@ class AuthService {
         return account
     }
 
-    async login({ email, password }: LoginDto["body"], issuer: string): Promise<ILoginResponse | void> {
+    async login({ email, password, FCM }: LoginDto["body"], issuer: string): Promise<ILoginResponse | void> {
         const loginAttempts = await this.cacheService.get({ key: this.getLoginAttemptCountKey({ email }) }) ?? 0
         if (loginAttempts >= 5) {
             const blockTtl = await this.cacheService.ttl({ key: this.getLoginAttemptCountKey({ email }) })
@@ -281,18 +295,38 @@ class AuthService {
                 confirmEmail: { $exists: true }
             },
         })
-        if (!user) return await this.handleFailedLoginAttempt({ email });
-        if (!user?.password) return await this.handleFailedLoginAttempt({ email });
+        if (!user || !user.password) {
+            return await this.handleFailedLoginAttempt({ email });
+        }
 
         const isPasswordValid = await compareHash(password, user.password)
-        if (!isPasswordValid) return await this.handleFailedLoginAttempt({ email });
+        if (!isPasswordValid) {
+            return await this.handleFailedLoginAttempt({ email });
+        }
 
-        await this.cacheService.del({ key: this.getLoginAttemptCountKey({ email }) });
-
+        const tokens = await this.notificationService.getFCMsByUser({ userId: user._id });
+        await Promise.all([
+            this.cacheService.del({ key: this.getLoginAttemptCountKey({ email }) }),
+            this.notificationService.sendNotifications({
+                tokens,
+                notification: {
+                    title: "New Login Detected",
+                    body: "A new login to your account was detected. If this wasn't you, please change your password immediately.",
+                }
+            }),
+            this.notificationRepository.createOne({
+                data: {
+                    recipientId: user._id,
+                    typeNotification: NotificationTypeEnum.SYSTEM_LOGIN,
+                    contentNotification: "A new login to your account was detected. If this wasn't you, please change your password immediately."
+                }
+            }),
+            ...(FCM ? [this.notificationService.addFCM({ userId: user._id, FCM })] : [])
+        ])
         return await this.tokenService.createLoginCredentials({ user, issuer });
     }
 
-    async rotateToken(user: HUser, payload: JwtPayloadType, issuer: string): Promise<ILoginResponse> {
+    async rotateToken(user: HUser, payload: JwtPayloadType, issuer: string, { FCM }: { FCM: string }): Promise<ILoginResponse> {
         const accessTokenExpiresAt = (payload.iat + ACCESS_TOKEN_EXPIRES_IN) * 1000
         const currentTime = Date.now() + (5 * 60000)
         if (currentTime < accessTokenExpiresAt) {
@@ -301,11 +335,17 @@ class AuthService {
             )
         }
         const data = await this.tokenService.createLoginCredentials({ user, issuer })
-        await this.tokenService.createRevokeToken({ payload });
+        await Promise.all([this.tokenService.createRevokeToken({ payload }),
+            ...(FCM ? [this.notificationService.removeFCM({
+                userId: user._id,
+                FCM
+            })] : [])
+        ])
+
         return data
     }
 
-    async logout(user: HUser, payload: JwtPayloadType, { action }: { action: LogoutEnum }): Promise<ILogoutResponse> {
+    async logout(user: HUser, payload: JwtPayloadType, { action, FCM }: LogoutDto): Promise<ILogoutResponse> {
         let message;
         switch (action) {
             case LogoutEnum.ALL:
@@ -314,11 +354,22 @@ class AuthService {
                 const userSessionKeys = await this.cacheService.keys({
                     prefix: this.tokenService.userBaseRevokeTokenKey({ userId: user._id })
                 }) ?? []
-                if (userSessionKeys.length) await this.cacheService.del({ key: userSessionKeys });
+                if (userSessionKeys.length) {
+                    await Promise.all([
+                        this.cacheService.del({ key: userSessionKeys }),
+                        this.notificationService.removeFCMUser({ userId: user._id })
+                    ])
+                }
                 message = "Logged out from all sessions successfully."
                 break;
             default:
-                await this.tokenService.createRevokeToken({ payload });
+                await Promise.all([
+                    await this.tokenService.createRevokeToken({ payload }),
+                    ...(FCM ? [await this.notificationService.removeFCM({
+                        userId: user._id,
+                        FCM
+                    })] : [])
+                ])
                 message = "Logged out from current session successfully."
                 break;
         }

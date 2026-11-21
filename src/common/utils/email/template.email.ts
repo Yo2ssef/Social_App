@@ -1,4 +1,5 @@
 import { EmailSubjectEnums } from '../../enum';
+
 const templates: Partial<Record<EmailSubjectEnums, (data: { subject: EmailSubjectEnums, code: number }) => string>> = {
     [EmailSubjectEnums.CONFIRM_EMAIL]: (data: { subject: EmailSubjectEnums, code: number }) => {
         return `

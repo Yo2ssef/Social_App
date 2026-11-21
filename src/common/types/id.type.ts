@@ -1,3 +1,3 @@
 import mongoose from 'mongoose';
-export type UserIdType = mongoose.Types.ObjectId | string
-export type UserIdTypeObject = mongoose.Types.ObjectId
+export type IdType = mongoose.Types.ObjectId | string
+export type ObjectIdType = mongoose.Types.ObjectId

@@ -3,18 +3,14 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.processMulterUpload = exports.localFileUpload = exports.fileValidation = void 0;
+exports.processMulterUpload = exports.localFileUpload = void 0;
 const multer_1 = __importDefault(require("multer"));
 const file_type_1 = require("file-type");
 const node_crypto_1 = require("node:crypto");
 const promises_1 = require("node:fs/promises");
 const node_os_1 = require("node:os");
-const exception_1 = require("../../exception");
 const enum_1 = require("../../enum");
-exports.fileValidation = {
-    image: ["image/png", "image/jpeg", "image/gif"],
-    files: ["application/pdf", "application/json"]
-};
+const exception_1 = require("../../exception");
 const localFileUpload = ({ maxFileSize = 2, storageApproach = enum_1.StorageApproachEnum.MEMORY }) => {
     const storage = storageApproach == enum_1.StorageApproachEnum.MEMORY ?
         multer_1.default.memoryStorage()
@@ -33,14 +29,20 @@ const localFileUpload = ({ maxFileSize = 2, storageApproach = enum_1.StorageAppr
 };
 exports.localFileUpload = localFileUpload;
 const processFile = async ({ file, validation = [] }) => {
-    let buffer;
-    if (file.path)
-        buffer = await (0, promises_1.readFile)(file.path);
-    const result = await (0, file_type_1.fileTypeFromBuffer)(file.buffer || buffer);
+    if (file.path) {
+        file.buffer = await (0, promises_1.readFile)(file.path);
+    }
+    const result = await (0, file_type_1.fileTypeFromBuffer)(file.buffer);
     if (!result || !validation.includes(result.mime)) {
+        if (file.path) {
+            await (0, promises_1.unlink)(file.path);
+        }
         throw new exception_1.BadRequestException(`Invalid file type. Allowed types: ${validation.join(", ")}`);
     }
     else {
+        if (file.path) {
+            await (0, promises_1.unlink)(file.path);
+        }
         return file;
     }
 };

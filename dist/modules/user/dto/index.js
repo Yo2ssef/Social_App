@@ -16,3 +16,5 @@ var __exportStar = (this && this.__exportStar) || function(m, exports) {
 Object.defineProperty(exports, "__esModule", { value: true });
 __exportStar(require("./user-update.dto"), exports);
 __exportStar(require("./all-users.dto"), exports);
+__exportStar(require("./get-followers.dto"), exports);
+__exportStar(require("./get-notification.dto"), exports);

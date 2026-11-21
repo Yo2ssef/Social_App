@@ -1,5 +1,4 @@
 import { GenderUserEnum, ProviderUserEnum, RoleUserEnum } from '../enum';
-import { IImage } from './index';
 export interface IUser {
     userName?: string;
     firstName: string;
@@ -11,8 +10,8 @@ export interface IUser {
     provider?: ProviderUserEnum;
     phone?: string;
     dateOfBirth?: string;
-    image?: IImage;
-    coverImage?: IImage[];
+    image?: string;
+    coverImage?: string[];
     confirmEmail?: Date;
     changeCredentialsTime?: Date;
     createdAt?: string;

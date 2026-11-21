@@ -2,9 +2,10 @@ import { Router } from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import { authentication, ResponseFormatter, validation, uploadMiddleware } from '../../middleware';
 import commentService from './comment.service';
-import { fileValidation, localFileUpload } from '../../common/utils';
-import { StorageApproachEnum } from '../../common/enum';
 import { createCommentSchema, getCommentSchema, getCommentsPostSchema, updateCommentSchema } from './comment.validation';
+import { localFileUpload } from '../../common/utils';
+import { StorageApproachEnum } from '../../common/enum';
+import { fileValidation } from '../../common/constants';
 
 const router = Router({ strict: true, caseSensitive: true });
 
@@ -27,7 +28,7 @@ router.post("/:id",
                 file: req.validated.file
             }
         )
-        return { status: 201, message: "Comment created successfully.", data: { data, files: req.validated.files } }
+        return { status: 201, message: "Comment created successfully.", data }
     })
 )
 
@@ -58,7 +59,7 @@ router.patch("/:id",
                 body: req.validated.body,
                 file: req.validated.file
             })
-        return { message: "Comment updated successfully", data: { data, files: req.validated.files } }
+        return { message: "Comment updated successfully", data }
     })
 )
 

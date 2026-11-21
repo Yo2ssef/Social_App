@@ -6,17 +6,17 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.tokenService = exports.TokenService = void 0;
 const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
 const node_crypto_1 = require("node:crypto");
-const enum_1 = require("../enum");
 const config_1 = require("../../config");
-const exception_1 = require("../exception");
-const repository_1 = require("./../repository");
+const database_1 = require("../../database");
 const index_1 = require("./index");
+const enum_1 = require("../enum");
+const exception_1 = require("../exception");
 const utils_1 = require("../utils");
 class TokenService {
     userRepository;
     cacheService;
     constructor() {
-        this.userRepository = repository_1.userRepository;
+        this.userRepository = database_1.userRepository;
         this.cacheService = index_1.cacheService;
     }
     userBaseRevokeTokenKey({ userId }) {
@@ -47,10 +47,12 @@ class TokenService {
     }
     getTokenSignature({ tokenType = enum_1.TokenTypeEnum.ACCESS, role = enum_1.RoleUserEnum.USER }) {
         const { accessSignature, refreshSignature } = this.getTokenSignatures({ role });
-        if (tokenType === enum_1.TokenTypeEnum.ACCESS)
+        if (tokenType === enum_1.TokenTypeEnum.ACCESS) {
             return accessSignature;
-        if (tokenType === enum_1.TokenTypeEnum.REFRESH)
+        }
+        if (tokenType === enum_1.TokenTypeEnum.REFRESH) {
             return refreshSignature;
+        }
         throw new exception_1.BadRequestException("Invalid token type.");
     }
     async createToken({ payload, secret = config_1.USER_ACCESS_TOKEN_SIGNATURE, options }) {
@@ -110,8 +112,9 @@ class TokenService {
         const user = await this.userRepository.findById({
             id: (0, utils_1.toObjectID)(payload.sub),
         });
-        if (!user)
+        if (!user) {
             throw new exception_1.NotFoundException("User not found.");
+        }
         if (user.changeCredentialsTime && user.changeCredentialsTime.getTime() > payload.iat * 1000) {
             throw new exception_1.UnauthorizedException("Token has been revoked, please login again.");
         }

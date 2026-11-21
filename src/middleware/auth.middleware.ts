@@ -1,6 +1,6 @@
 import { NextFunction, Request, Response } from 'express';
-import { languageEnum, RoleUserEnum, TokenTypeEnum } from '../common/enum';
 import { tokenSchema } from '../modules/auth/auth.validation';
+import { languageEnum, RoleUserEnum, TokenTypeEnum } from '../common/enum';
 import { BadRequestException, ForbiddenException } from '../common/exception';
 import { tokenService } from '../common/service';
 

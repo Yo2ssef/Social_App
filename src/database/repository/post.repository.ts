@@ -1,6 +1,6 @@
 import { DatabaseRepository } from './base.repository';
-import { IPost } from '../interface';
-import { PostModel } from '../../database/model';
+import { IPost } from '../../common/interface';
+import { PostModel } from '../model';
 export class PostRepository extends DatabaseRepository<IPost> {
     constructor() { super(PostModel) }
 }

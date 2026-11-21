@@ -1,9 +1,8 @@
 import mongoose, { HydratedDocument } from 'mongoose';
-import { GenderUserEnum, ProviderUserEnum, RoleUserEnum } from '../../common/enum';
 import { IUser } from '../../common/interface';
-import { hash, encrypt, decrypt } from '../../common/security';
+import { GenderUserEnum, ProviderUserEnum, RoleUserEnum } from '../../common/enum';
+import { decrypt, encrypt, hash } from '../../common/security';
 import { BadRequestException } from '../../common/exception';
-import { imageConstants } from '../../common/utils';
 const userSchema = new mongoose.Schema<IUser>(
     {
         firstName: {
@@ -43,8 +42,8 @@ const userSchema = new mongoose.Schema<IUser>(
         },
         phone: String,
         dateOfBirth: Date,
-        image: imageConstants,
-        coverImage: [imageConstants],
+        image: String,
+        coverImage: [String],
         isPrivate: {
             type: Boolean,
             default: false
@@ -69,7 +68,19 @@ userSchema.virtual("userName").set(function (value) {
 }).get(function () {
     return `${this.firstName || ""} ${this.lastName || ""}`
 })
+userSchema.virtual("followersCount", {
+    ref: "Follow",
+    localField: "_id",
+    foreignField: "following",
+    count: true
+});
 
+userSchema.virtual("followingCount", {
+    ref: "Follow",
+    localField: "_id",
+    foreignField: "follower",
+    count: true
+});
 userSchema.pre("save", async function () {
     if (this.isModified("password")) this.password = await hash(this.password as string)
     if (this?.phone && this.isModified("phone")) this.phone = (await encrypt(this.phone)) as string

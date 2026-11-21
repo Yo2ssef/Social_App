@@ -5,9 +5,9 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.generalValidationFields = void 0;
 const zod_1 = require("zod");
-const enum_1 = require("../enum");
 const mongoose_1 = __importDefault(require("mongoose"));
-const multer_1 = require("./multer");
+const enum_1 = require("../enum");
+const constants_1 = require("../constants");
 exports.generalValidationFields = {
     email: (lang) => zod_1.z.email({
         error: lang == enum_1.languageEnum.EN ?
@@ -62,7 +62,7 @@ exports.generalValidationFields = {
         }),
         originalname: zod_1.z.string(),
         encoding: zod_1.z.string(),
-        mimetype: zod_1.z.enum(multer_1.fileValidation.image),
+        mimetype: zod_1.z.enum(constants_1.fileValidation.image),
         size: zod_1.z.number(),
         buffer: zod_1.z.instanceof(Buffer).optional(),
         path: zod_1.z.string().optional(),
@@ -77,5 +77,16 @@ exports.generalValidationFields = {
         error: lang == enum_1.languageEnum.EN ?
             "Content must be between 2 and 50000 characters." :
             "يجب أن يكون المحتوى بين 2 و 50000 حرف."
-    }).min(2).max(50000).optional()
+    }).min(2).max(50000),
+    fcmToken: (lang) => zod_1.z.string({
+        error: lang == enum_1.languageEnum.EN ?
+            "FCM token is required." :
+            "رمز FCM مطلوب."
+    }).trim().min(1).optional(),
+    page: (lang) => zod_1.z.coerce.number({
+        error: lang == enum_1.languageEnum.EN ? "Invalid page number" : "رقم الصفحة غير صالح"
+    }).default(1),
+    limit: (lang) => zod_1.z.coerce.number({
+        error: lang == enum_1.languageEnum.EN ? "Invalid limit number" : "رقم الحد غير صالح"
+    }).default(5)
 };

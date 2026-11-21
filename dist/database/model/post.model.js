@@ -5,7 +5,27 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.PostModel = void 0;
 const mongoose_1 = __importDefault(require("mongoose"));
-const utils_1 = require("../../common/utils");
+const enum_1 = require("../../common/enum");
+const reactionSchema = new mongoose_1.default.Schema({
+    createdBy: {
+        type: mongoose_1.default.Schema.Types.ObjectId,
+        ref: "User",
+        required: true
+    },
+    reaction: {
+        type: String,
+        enum: enum_1.ReactionEnum,
+        default: enum_1.ReactionEnum.LIKE
+    }
+}, {
+    timestamps: true,
+    id: false,
+    toJSON: { virtuals: true },
+    toObject: { virtuals: true },
+    optimisticConcurrency: true,
+    versionKey: "versionData",
+    collection: "REACTION_DB"
+});
 const postSchema = new mongoose_1.default.Schema({
     createdBy: {
         type: mongoose_1.default.Schema.Types.ObjectId,
@@ -18,7 +38,18 @@ const postSchema = new mongoose_1.default.Schema({
         maxLength: 50000,
         required: function () { return !this.attachments?.length; }
     },
-    attachments: [utils_1.imageConstants],
+    attachments: [String],
+    mentions: [{
+            type: mongoose_1.default.Schema.Types.ObjectId,
+            ref: "User"
+        }],
+    allowShare: Boolean,
+    privacy: {
+        type: Number,
+        enum: enum_1.PrivacyEnum,
+        default: enum_1.PrivacyEnum.PUBLIC
+    },
+    reactions: [reactionSchema]
 }, {
     timestamps: true,
     id: false,

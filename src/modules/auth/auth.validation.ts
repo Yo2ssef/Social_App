@@ -1,7 +1,8 @@
 import z from 'zod';
-import { generalValidationFields } from '../../common/utils';
 import { languageEnum, LogoutEnum } from '../../common/enum';
-const { email, password, userName, phone, dateOfBirth, gender, otp, jwt } = generalValidationFields;
+import { generalValidationFields } from '../../common/utils';
+
+const { email, password, userName, phone, dateOfBirth, gender, otp, jwt, fcmToken } = generalValidationFields;
 
 const login = (lang: languageEnum) => {
     return z.strictObject({
@@ -11,7 +12,7 @@ const login = (lang: languageEnum) => {
 }
 export const loginSchema = (lang: languageEnum) => {
     return z.object({
-        body: login(lang)
+        body: login(lang).extend({ FCM: fcmToken(lang).optional() })
     })
 }
 export const signupOrLoginWithGoogleSchema = (lang: languageEnum) => {
@@ -74,12 +75,18 @@ export const logoutSchema = (lang: languageEnum) => {
                 error: lang == languageEnum.EN ?
                     "Invalid action." :
                     "إجراء غير صالح."
-            })
-        }).default({ action: LogoutEnum.ONE })
+            }).default(LogoutEnum.ONE),
+            FCM: fcmToken(lang).optional()
+        })
     })
 }
 export const tokenSchema = (lang: languageEnum) => {
-    return z.object({
-        token: jwt(lang)
+    return z.strictObject({
+        token: jwt(lang),
     })
 }
+// export const FCMSchema = (lang: languageEnum) => {
+//     return z.object({
+//         FCM: fcmToken(lang),
+//     })
+// }

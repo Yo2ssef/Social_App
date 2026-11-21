@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { sendEmail, verifyEmailTemplate } from './index';
-import { EmailSubjectEnums } from '../../enum';
 import { IRecipients } from '../../interface';
+import { EmailSubjectEnums } from '../../enum';
 export const emailEvent = new EventEmitter()
 emailEvent.on("sendEmail", async ({
     recipients,

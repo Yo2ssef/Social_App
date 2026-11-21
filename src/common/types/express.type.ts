@@ -1,5 +1,5 @@
-import { HUser } from "../../database/model/user.model.js";
-import { JwtPayloadType } from "./payload.type";
+import { HUser } from '../../database';
+import { JwtPayloadType } from './index';
 declare module "express-serve-static-core" {
     interface Request {
         validated:any;

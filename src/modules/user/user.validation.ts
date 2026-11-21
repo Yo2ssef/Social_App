@@ -1,7 +1,7 @@
 import z from 'zod';
 import { generalValidationFields } from '../../common/utils';
 import { languageEnum } from '../../common/enum';
-const { userName, phone, dateOfBirth, gender, jwt, id, file } = generalValidationFields;
+const { userName, phone, dateOfBirth, gender, jwt, id, file, page, limit } = generalValidationFields;
 export const tokenSchema = (lang: languageEnum) => {
     return z.object({
         token: jwt(lang)
@@ -28,8 +28,8 @@ export const allUsersSchema = (lang: languageEnum) => {
     return z.object({
         query: z.strictObject({
             userName: z.string().min(3).max(20).regex(/^[a-zA-Z]+(?: [a-zA-Z]+)?$/).optional(),
-            page: z.coerce.number().default(1),
-            limit: z.coerce.number().default(5)
+            page: page(lang),
+            limit: limit(lang)
         })
     })
 }
@@ -46,7 +46,26 @@ export const coverImageSchema = (lang: languageEnum) => {
 export const suggestionsSchema = (lang: languageEnum) => {
     return z.object({
         query: z.strictObject({
-            limit: z.coerce.number().default(5).optional()
+            limit: limit(lang)
+        })
+    })
+}
+export const getFollowSchema = (lang: languageEnum) => {
+    return z.object({
+        params: z.strictObject({
+            id: id(lang)
+        }),
+        query: z.strictObject({
+            page: page(lang),
+            limit: limit(lang)
+        })
+    })
+}
+export const getNotificationSchema = (lang: languageEnum) => {
+    return z.object({
+        query: z.strictObject({
+            page: page(lang),
+            limit: limit(lang)
         })
     })
 }

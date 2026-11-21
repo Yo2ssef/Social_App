@@ -1,6 +1,7 @@
 import { NextFunction, Request, RequestHandler, Response } from 'express';
 import { BadRequestException } from '../common/exception';
 import { processMulterUpload } from '../common/utils';
+
 const hasUploadedFiles = (req: Request) => {
     if (req.file) return true
     if (Array.isArray(req.files)) return req.files.length > 0

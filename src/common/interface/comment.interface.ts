@@ -1,10 +1,10 @@
-import { UserIdTypeObject } from '../types';
-import { IImage } from './index';
+import { ObjectIdType } from '../types';
 export interface IComment {
-    postId: UserIdTypeObject;
-    createdBy: UserIdTypeObject;
+    _id?: ObjectIdType;
+    postId: ObjectIdType;
+    createdBy: ObjectIdType;
     content?: string;
-    attachment?: IImage;
+    attachment?: string;
     createdAt?: string;
     updatedAt?: string;
 }

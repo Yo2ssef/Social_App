@@ -7,7 +7,6 @@ exports.CommentModel = void 0;
 const mongoose_1 = __importDefault(require("mongoose"));
 const index_1 = require("./index");
 const exception_1 = require("../../common/exception");
-const utils_1 = require("../../common/utils");
 const commentSchema = new mongoose_1.default.Schema({
     postId: {
         type: mongoose_1.default.Schema.Types.ObjectId,
@@ -25,7 +24,7 @@ const commentSchema = new mongoose_1.default.Schema({
         maxLength: 50000,
         required: function () { return !this.attachment; }
     },
-    attachment: utils_1.imageConstants,
+    attachment: String,
 }, {
     timestamps: true,
     id: false,

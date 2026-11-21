@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.API_SECRET = exports.API_KEY = exports.CLOUD_NAME = exports.ORIGINS = exports.WEB_CLIENT_ID = exports.REFRESH_TOKEN_EXPIRES_IN = exports.ACCESS_TOKEN_EXPIRES_IN = exports.ADMIN_REFRESH_TOKEN_SIGNATURE = exports.ADMIN_ACCESS_TOKEN_SIGNATURE = exports.USER_REFRESH_TOKEN_SIGNATURE = exports.USER_ACCESS_TOKEN_SIGNATURE = exports.IV_LENGTH = exports.ENC_KEY = exports.REDIS_URI = exports.DB_URI = exports.APP_NAME = exports.APP_PASSWORD = exports.APP_EMAIL = exports.PORT = exports.NODE_ENV = void 0;
+exports.AWS_S3_PRE_SIGNED_URL_EXPIRES_IN = exports.AWS_S3_ACCESS_KEY_SECRET = exports.AWS_S3_ACCESS_KEY_ID = exports.BUCKET_NAME = exports.REGION = exports.API_SECRET = exports.API_KEY = exports.CLOUD_NAME = exports.ORIGINS = exports.WEB_CLIENT_ID = exports.REFRESH_TOKEN_EXPIRES_IN = exports.ACCESS_TOKEN_EXPIRES_IN = exports.ADMIN_REFRESH_TOKEN_SIGNATURE = exports.ADMIN_ACCESS_TOKEN_SIGNATURE = exports.USER_REFRESH_TOKEN_SIGNATURE = exports.USER_ACCESS_TOKEN_SIGNATURE = exports.IV_LENGTH = exports.ENC_KEY = exports.REDIS_URI = exports.DB_URI = exports.APP_NAME = exports.APP_PASSWORD = exports.APP_EMAIL = exports.PORT = exports.NODE_ENV = void 0;
 const node_path_1 = require("node:path");
 const dotenv_1 = require("dotenv");
 exports.NODE_ENV = process.env.NODE_ENV ?? "development";
@@ -24,3 +24,8 @@ exports.ORIGINS = process.env.ORIGINS?.split(",") || [];
 exports.CLOUD_NAME = process.env.CLOUD_NAME;
 exports.API_KEY = process.env.API_KEY;
 exports.API_SECRET = process.env.API_SECRET;
+exports.REGION = process.env.REGION;
+exports.BUCKET_NAME = process.env.BUCKET_NAME;
+exports.AWS_S3_ACCESS_KEY_ID = process.env.AWS_S3_ACCESS_KEY_ID;
+exports.AWS_S3_ACCESS_KEY_SECRET = process.env.AWS_S3_ACCESS_KEY_SECRET;
+exports.AWS_S3_PRE_SIGNED_URL_EXPIRES_IN = parseInt(process.env.AWS_S3_PRE_SIGNED_URL_EXPIRES_IN ?? "1800", 10);

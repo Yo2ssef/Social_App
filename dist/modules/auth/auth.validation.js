@@ -5,9 +5,9 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.tokenSchema = exports.logoutSchema = exports.resetPasswordSchema = exports.confirmEmailSchema = exports.resendConfirmEmailSchema = exports.signupSchema = exports.signupOrLoginWithGoogleSchema = exports.loginSchema = void 0;
 const zod_1 = __importDefault(require("zod"));
-const utils_1 = require("../../common/utils");
 const enum_1 = require("../../common/enum");
-const { email, password, userName, phone, dateOfBirth, gender, otp, jwt } = utils_1.generalValidationFields;
+const utils_1 = require("../../common/utils");
+const { email, password, userName, phone, dateOfBirth, gender, otp, jwt, fcmToken } = utils_1.generalValidationFields;
 const login = (lang) => {
     return zod_1.default.strictObject({
         email: email(lang),
@@ -16,7 +16,7 @@ const login = (lang) => {
 };
 const loginSchema = (lang) => {
     return zod_1.default.object({
-        body: login(lang)
+        body: login(lang).extend({ FCM: fcmToken(lang).optional() })
     });
 };
 exports.loginSchema = loginSchema;
@@ -85,14 +85,15 @@ const logoutSchema = (lang) => {
                 error: lang == enum_1.languageEnum.EN ?
                     "Invalid action." :
                     "إجراء غير صالح."
-            })
-        }).default({ action: enum_1.LogoutEnum.ONE })
+            }).default(enum_1.LogoutEnum.ONE),
+            FCM: fcmToken(lang).optional()
+        })
     });
 };
 exports.logoutSchema = logoutSchema;
 const tokenSchema = (lang) => {
-    return zod_1.default.object({
-        token: jwt(lang)
+    return zod_1.default.strictObject({
+        token: jwt(lang),
     });
 };
 exports.tokenSchema = tokenSchema;

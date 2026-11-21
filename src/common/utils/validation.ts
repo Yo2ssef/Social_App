@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { GenderUserEnum, languageEnum } from '../enum';
 import mongoose from 'mongoose';
-import { fileValidation } from './multer';
+import { GenderUserEnum, languageEnum } from '../enum';
+import { fileValidation } from '../constants';
 
 export const generalValidationFields = {
     email: (lang: languageEnum) => z.email({
@@ -71,7 +71,7 @@ export const generalValidationFields = {
         buffer: z.instanceof(Buffer).optional(),
         path: z.string().optional(),
         destination: z.string().optional(),
-        filename:z.string().optional()
+        filename: z.string().optional()
     }, {
         error: lang == languageEnum.EN ?
             "Invalid file object structure." :
@@ -82,5 +82,19 @@ export const generalValidationFields = {
         error: lang == languageEnum.EN ?
             "Content must be between 2 and 50000 characters." :
             "يجب أن يكون المحتوى بين 2 و 50000 حرف."
-    }).min(2).max(50000).optional()
+    }).min(2).max(50000),
+
+    fcmToken: (lang: languageEnum) => z.string({
+        error: lang == languageEnum.EN ?
+            "FCM token is required." :
+            "رمز FCM مطلوب."
+    }).trim().min(1).optional(),
+
+    page: (lang: languageEnum) => z.coerce.number({
+        error: lang == languageEnum.EN ? "Invalid page number" : "رقم الصفحة غير صالح"
+    }).default(1),
+    
+    limit: (lang: languageEnum) => z.coerce.number({
+        error: lang == languageEnum.EN ? "Invalid limit number" : "رقم الحد غير صالح"
+    }).default(5)
 }

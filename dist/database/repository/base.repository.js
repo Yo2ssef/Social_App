@@ -34,17 +34,19 @@ class DatabaseRepository {
     }
     async paginate({ filter, select, options, page = 1, limit = 5 }) {
         const skip = (page - 1) * limit;
-        const count = await this.countDocuments({});
+        const [count, docs] = await Promise.all([
+            this.countDocuments({ filter }),
+            this.find({
+                filter,
+                options: {
+                    ...options,
+                    skip,
+                    limit
+                },
+                select
+            })
+        ]);
         const pages = Math.ceil(count / limit);
-        const docs = await this.find({
-            filter,
-            options: {
-                ...options,
-                skip,
-                limit,
-            },
-            select
-        });
         return { count, pages, page, limit, docs };
     }
     async findOne({ filter, projection, select, options }) {
