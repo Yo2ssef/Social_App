@@ -2,3 +2,4 @@
 /.env.production
 /node_modules
 src/config/firebase-admin.json
+/dist

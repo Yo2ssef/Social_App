@@ -1,8 +1,8 @@
 export enum ReactionEnum {
     LIKE = "like",
-    LOVE = "Love",
-    HAPPY = "Happy",
-    SAD = "Sad"
+    LOVE = "love",
+    HAPPY = "happy",
+    SAD = "sad"
 }
 export enum PrivacyEnum {
     PUBLIC,

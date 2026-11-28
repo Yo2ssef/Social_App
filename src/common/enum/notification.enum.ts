@@ -9,5 +9,9 @@ export enum NotificationTypeEnum {
     FRIEND_REQUEST = "Friend_Request",
     FRIEND_ACCEPT = "Friend_Accept",
     SYSTEM_LOGIN = "System_Login",
-    ADMIN_MESSAGE = "Admin_Message"
+    ADMIN_MESSAGE = "Admin_Message",
+}
+export enum NotificationSeenEnum {
+    ONE,
+    ALL
 }

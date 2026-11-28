@@ -78,6 +78,12 @@ exports.generalValidationFields = {
             "Content must be between 2 and 50000 characters." :
             "يجب أن يكون المحتوى بين 2 و 50000 حرف."
     }).min(2).max(50000),
+    booleanFormData: (lang) => zod_1.z.stringbool({
+        error: lang == enum_1.languageEnum.EN ?
+            "Must be a boolean value (true or false)." :
+            "يجب أن تكون قيمة منطقية (true أو false).",
+        truthy: ["true"], falsy: ["false"]
+    }),
     fcmToken: (lang) => zod_1.z.string({
         error: lang == enum_1.languageEnum.EN ?
             "FCM token is required." :
@@ -88,5 +94,5 @@ exports.generalValidationFields = {
     }).default(1),
     limit: (lang) => zod_1.z.coerce.number({
         error: lang == enum_1.languageEnum.EN ? "Invalid limit number" : "رقم الحد غير صالح"
-    }).default(5)
+    }).default(5),
 };

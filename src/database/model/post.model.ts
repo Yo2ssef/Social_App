@@ -1,7 +1,7 @@
 import mongoose, { HydratedDocument } from 'mongoose';
 import { IPost, IReaction } from '../../common/interface';
 import { PrivacyEnum, ReactionEnum } from '../../common/enum';
-const reactionSchema = new mongoose.Schema<IReaction>(
+export const reactionSchema = new mongoose.Schema<IReaction>(
     {
         createdBy: {
             type: mongoose.Schema.Types.ObjectId,
@@ -43,6 +43,7 @@ const postSchema = new mongoose.Schema<IPost>(
             ref: "User"
         }],
         allowShare: Boolean,
+        allowComments: Boolean,
         privacy: {
             type: Number,
             enum: PrivacyEnum,
@@ -64,7 +65,8 @@ const postSchema = new mongoose.Schema<IPost>(
 postSchema.virtual("comments", {
     ref: "Comment",
     localField: "_id",
-    foreignField: "postId"
+    foreignField: "postId",
+    justOne: true
 })
 export const PostModel = mongoose.models.Post || mongoose.model<IPost>("Post", postSchema)
 export type HPost = HydratedDocument<IPost>

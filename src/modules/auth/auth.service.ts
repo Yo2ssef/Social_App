@@ -2,11 +2,11 @@ import { OAuth2Client, TokenPayload } from 'google-auth-library';
 import { ACCESS_TOKEN_EXPIRES_IN, WEB_CLIENT_ID } from '../../config';
 import { HUser, notificationRepository, NotificationRepository, userRepository, UserRepository, } from '../../database';
 import { ILoginResponse, ILogoutResponse, ISignupOrLoginWithGoogleResponse } from './entities/auth.entities';
-import { SignupDto, ConfirmEmailDto, ResetPasswordDto, LoginDto, LogoutDto } from './dto';
+import { SignupDto, ConfirmEmailDto, ResetPasswordDto, LoginDto, LogoutDto } from './dto/auth.dto';
 import { cacheService, CacheService, tokenService, TokenService, notificationService, NotificationService } from '../../common/service';
 import { EmailSubjectEnums, LogoutEnum, NotificationTypeEnum, ProviderUserEnum } from '../../common/enum';
 import { JwtPayloadType } from '../../common/types';
-import { ConflictException, NotFoundException, TooManyRequestException, UnauthorizedException } from '../../common/exception';
+import { BadRequestException, ConflictException, NotFoundException, TooManyRequestException, UnauthorizedException } from '../../common/exception';
 import { compareHash, hash } from '../../common/security';
 import { createNumberOtp, emailEvent } from '../../common/utils';
 
@@ -336,10 +336,10 @@ class AuthService {
         }
         const data = await this.tokenService.createLoginCredentials({ user, issuer })
         await Promise.all([this.tokenService.createRevokeToken({ payload }),
-            ...(FCM ? [this.notificationService.removeFCM({
-                userId: user._id,
-                FCM
-            })] : [])
+        ...(FCM ? [this.notificationService.removeFCM({
+            userId: user._id,
+            FCM
+        })] : [])
         ])
 
         return data
@@ -362,7 +362,7 @@ class AuthService {
                 }
                 message = "Logged out from all sessions successfully."
                 break;
-            default:
+            case LogoutEnum.ONE:
                 await Promise.all([
                     await this.tokenService.createRevokeToken({ payload }),
                     ...(FCM ? [await this.notificationService.removeFCM({
@@ -372,6 +372,8 @@ class AuthService {
                 ])
                 message = "Logged out from current session successfully."
                 break;
+            default:
+                throw new BadRequestException("Invalid logout action.")
         }
         return { user, message }
     }

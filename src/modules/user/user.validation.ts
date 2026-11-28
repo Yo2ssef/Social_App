@@ -1,7 +1,7 @@
 import z from 'zod';
 import { generalValidationFields } from '../../common/utils';
-import { languageEnum } from '../../common/enum';
-const { userName, phone, dateOfBirth, gender, jwt, id, file, page, limit } = generalValidationFields;
+import { languageEnum, NotificationSeenEnum } from '../../common/enum';
+const { userName, phone, dateOfBirth, gender, jwt, id, file, page, limit, booleanFormData } = generalValidationFields;
 export const tokenSchema = (lang: languageEnum) => {
     return z.object({
         token: jwt(lang)
@@ -65,7 +65,26 @@ export const getNotificationSchema = (lang: languageEnum) => {
     return z.object({
         query: z.strictObject({
             page: page(lang),
-            limit: limit(lang)
+            limit: limit(lang),
+            isSeen: booleanFormData(lang).optional()
         })
+    })
+}
+export const seenNotificationSchema = (lang: languageEnum) => {
+    return z.object({
+        body: z.object({
+            action: z.enum(NotificationSeenEnum).default(NotificationSeenEnum.ONE).optional()
+        }),
+        params: z.strictObject({
+            id: id(lang)
+        })
+    }).superRefine((data, ctx) => {
+        if (data.body.action === NotificationSeenEnum.ONE && !data.params.id) {
+            ctx.addIssue({
+                code: "custom",
+                path: ["action", "params"],
+                message: "Notification ID is required when action is set to ONE.",
+            })
+        }
     })
 }

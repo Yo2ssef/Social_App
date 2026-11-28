@@ -1,10 +1,10 @@
-import { NotificationTypeEnum, RoleUserEnum } from '../../common/enum';
+import { NotificationSeenEnum, NotificationTypeEnum, RoleUserEnum } from '../../common/enum';
 import { NotFoundException } from '../../common/exception';
 import { cloudService, CloudService, notificationService, NotificationService } from '../../common/service';
 import { FileType, ObjectIdType } from '../../common/types';
-import { toObjectID } from '../../common/utils';
+import { toObjectId } from '../../common/utils';
 import { HUser, followRepository, FollowRepository, userRepository, UserRepository, NotificationRepository, notificationRepository, } from '../../database';
-import { AllUsersDto, GetFollowersDto, UpdateDto, GetNotificationDto } from './dto';
+import { AllUsersDto, GetFollowersDto, UpdateDto, GetNotificationDto, SeenNotificationDto } from './dto/user.dto';
 import { IFollowResponse } from './entities/user.entities';
 export class UserService {
     private readonly userRepository: UserRepository;
@@ -48,7 +48,7 @@ export class UserService {
             return;
         }
         const account = await this.userRepository.findById({
-            id: toObjectID(id)
+            id: toObjectId(id)
         });
         if (!account) {
             throw new NotFoundException("User not found.");
@@ -129,7 +129,7 @@ export class UserService {
             return this.profile(user)
         }
         const account = await this.userRepository.findById({
-            id: toObjectID(id),
+            id: toObjectId(id),
             select: this.selectsPublicProfile(),
         })
         if (!account) {
@@ -148,7 +148,7 @@ export class UserService {
                 }
             }
         }
-        const count = await this.getFollowersAndFollowingCount(toObjectID(id))
+        const count = await this.getFollowersAndFollowingCount(toObjectId(id))
         return { account, ...count }
     }
 
@@ -157,7 +157,7 @@ export class UserService {
             throw new NotFoundException("You can't follow yourself.")
         }
         const account = await this.userRepository.findById({
-            id: toObjectID(id)
+            id: toObjectId(id)
         })
         if (!account) {
             throw new NotFoundException("User not found.")
@@ -207,7 +207,7 @@ export class UserService {
             return { message: checkFollow.message }
         }
         const result = await this.followRepository.paginate({
-            filter: { following: toObjectID(id) },
+            filter: { following: toObjectId(id) },
             select: "follower createdAt -_id",
             options: {
                 populate: {
@@ -239,7 +239,7 @@ export class UserService {
             return { message: checkFollow.message }
         }
         const result = await this.followRepository.paginate({
-            filter: { follower: toObjectID(id) },
+            filter: { follower: toObjectId(id) },
             select: "following createdAt -_id",
             options: {
                 populate: {
@@ -283,34 +283,80 @@ export class UserService {
         return users
     }
 
-    async getNotifications({ page = 1, limit = 5 }: GetNotificationDto, user: HUser) {
-        return await this.notificationRepository.paginate({
-            filter: {
-                recipientId: user._id
-            },
-            select: "-versionData",
-            page,
-            limit,
-            options: {
-                sort: { createdAt: -1 }
-            }
-        })
+    async getNotifications({ page = 1, limit = 5, isSeen }: GetNotificationDto, user: HUser) {
+        const [result, unSeenCount] = await Promise.all([
+            this.notificationRepository.paginate({
+                filter: {
+                    recipientId: user._id,
+                    isSeen: isSeen ? isSeen : { $in: [true, false] }
+                },
+                select: "-versionData",
+                page,
+                limit,
+                options: {
+                    sort: { createdAt: -1 }
+                }
+            }),
+            this.notificationRepository.countDocuments({
+                filter: {
+                    recipientId: user._id,
+                    isSeen: false
+                }
+            })
+        ])
+
+        return { unSeenCount, ...result }
     }
-    async redNotification({ id }: { id: string }, user: HUser) {
-        const notification = await this.notificationRepository.findOneAndUpdate({
+
+    async readNotification(
+        { id }: SeenNotificationDto["params"],
+        { action }: SeenNotificationDto["body"],
+        user: HUser
+    ) {
+        let message;
+        switch (action) {
+            case NotificationSeenEnum.ONE:
+                if (!id) throw new NotFoundException("Notification ID is required for marking as read.")
+                const notification = await this.notificationRepository.findOneAndUpdate({
+                    filter: {
+                        _id: toObjectId(id),
+                        recipientId: user._id,
+                        isSeen: false
+                    },
+                    update: { isSeen: true },
+                })
+                if (!notification) {
+                    throw new NotFoundException("Notification not found or already read.")
+                }
+                message = "Notification marked as read successfully."
+                break;
+            case NotificationSeenEnum.ALL:
+                await this.notificationRepository.updateMany({
+                    filter: {
+                        recipientId: user._id,
+                        isSeen: false,
+                    },
+                    update: { isSeen: true }
+                })
+                message = "All notifications marked as read successfully."
+                break;
+            default:
+                throw new NotFoundException("Invalid action. Please specify 'one' or 'all'.")
+        }
+        return { message }
+    }
+
+    async deleteNotification({ id }: { id: string }, user: HUser) {
+        const deletedNotification = await this.notificationRepository.deleteOne({
             filter: {
-                _id: toObjectID(id),
+                _id: toObjectId(id),
                 recipientId: user._id,
-                isRead: false
-            },
-            update: {
-                isRead: true
             }
         })
-        if(!notification) {
-            throw new NotFoundException("Notification not found or already read.")
+        if (!deletedNotification.deletedCount) {
+            throw new NotFoundException("Notification not found or already deleted.")
         }
-        return notification
+        return deletedNotification
     }
 }
 export default new UserService()

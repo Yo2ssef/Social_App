@@ -6,7 +6,7 @@ export interface INotification {
     typeNotification: NotificationTypeEnum;
     targetId?: ObjectIdType;
     contentNotification?: string;
-    isRead: boolean;
+    isSeen: boolean;
     createdAt?: Date;
     updatedAt?: Date;
 }

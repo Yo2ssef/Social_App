@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.NotificationTypeEnum = void 0;
+exports.NotificationSeenEnum = exports.NotificationTypeEnum = void 0;
 var NotificationTypeEnum;
 (function (NotificationTypeEnum) {
     NotificationTypeEnum["MENTION_POST"] = "Mention_Post";
@@ -15,3 +15,8 @@ var NotificationTypeEnum;
     NotificationTypeEnum["SYSTEM_LOGIN"] = "System_Login";
     NotificationTypeEnum["ADMIN_MESSAGE"] = "Admin_Message";
 })(NotificationTypeEnum || (exports.NotificationTypeEnum = NotificationTypeEnum = {}));
+var NotificationSeenEnum;
+(function (NotificationSeenEnum) {
+    NotificationSeenEnum[NotificationSeenEnum["ONE"] = 0] = "ONE";
+    NotificationSeenEnum[NotificationSeenEnum["ALL"] = 1] = "ALL";
+})(NotificationSeenEnum || (exports.NotificationSeenEnum = NotificationSeenEnum = {}));

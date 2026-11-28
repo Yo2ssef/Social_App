@@ -4,9 +4,9 @@ exports.PrivacyEnum = exports.ReactionEnum = void 0;
 var ReactionEnum;
 (function (ReactionEnum) {
     ReactionEnum["LIKE"] = "like";
-    ReactionEnum["LOVE"] = "Love";
-    ReactionEnum["HAPPY"] = "Happy";
-    ReactionEnum["SAD"] = "Sad";
+    ReactionEnum["LOVE"] = "love";
+    ReactionEnum["HAPPY"] = "happy";
+    ReactionEnum["SAD"] = "sad";
 })(ReactionEnum || (exports.ReactionEnum = ReactionEnum = {}));
 var PrivacyEnum;
 (function (PrivacyEnum) {

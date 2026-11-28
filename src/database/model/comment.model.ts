@@ -2,6 +2,7 @@ import mongoose, { HydratedDocument } from 'mongoose';
 import { PostModel } from './index';
 import { IComment } from '../../common/interface';
 import { BadRequestException } from '../../common/exception';
+import { reactionSchema } from './index';
 const commentSchema = new mongoose.Schema<IComment>(
     {
         postId: {
@@ -20,7 +21,12 @@ const commentSchema = new mongoose.Schema<IComment>(
             maxLength: 50000,
             required: function (): boolean { return !this.attachment; }
         },
+        parentId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User"
+        },
         attachment: String,
+        reactions: [reactionSchema]
     },
     {
         timestamps: true,
@@ -33,14 +39,18 @@ const commentSchema = new mongoose.Schema<IComment>(
     }
 )
 
-commentSchema.pre('save', async function () {
+commentSchema.pre("save", async function () {
     const postExists = await PostModel.exists({ _id: this.postId });
-    console.log(postExists);
-
     if (!postExists) {
-        throw new BadRequestException('Post not found.');
+        throw new BadRequestException("Post not found.");
     }
 });
+
+commentSchema.virtual("replies", {
+    localField: "_id",
+    foreignField: "parentId",
+    ref: "Comment",
+})
 
 export const CommentModel = mongoose.models.Comment || mongoose.model<IComment>("Comment", commentSchema)
 export type HComment = HydratedDocument<IComment>

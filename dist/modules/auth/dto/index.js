@@ -14,7 +14,7 @@ var __exportStar = (this && this.__exportStar) || function(m, exports) {
     for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-__exportStar(require("./signup.dto"), exports);
+__exportStar(require("./auth.dto"), exports);
 __exportStar(require("./confirm-email.dto"), exports);
 __exportStar(require("./reset-password.dto"), exports);
 __exportStar(require("./login.dto"), exports);

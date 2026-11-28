@@ -48,12 +48,16 @@ router.get("/suggestions", (0, middleware_1.validation)(user_validation_1.sugges
     return { data: users };
 }));
 router.get("/notification", (0, middleware_1.validation)(user_validation_1.getNotificationSchema), (0, middleware_1.authentication)(), (0, middleware_1.ResponseFormatter)(async (req, res, next) => {
-    const notifications = await user_service_1.default.getNotifications(req.validated.query, req.user);
-    return { data: notifications };
-}));
-router.patch("/notification/:id", (0, middleware_1.validation)(user_validation_1.getUserSchema), (0, middleware_1.authentication)(), (0, middleware_1.ResponseFormatter)(async (req, res, next) => {
-    const data = await user_service_1.default.redNotification(req.validated.params, req.user);
+    const data = await user_service_1.default.getNotifications(req.validated.query, req.user);
     return { data };
+}));
+router.patch("/notification/:id", (0, middleware_1.validation)(user_validation_1.seenNotificationSchema), (0, middleware_1.authentication)(), (0, middleware_1.ResponseFormatter)(async (req, res, next) => {
+    const { message } = await user_service_1.default.readNotification(req.validated.params, req.validated.body, req.user);
+    return { message };
+}));
+router.delete("/notification/:id", (0, middleware_1.validation)(user_validation_1.getUserSchema), (0, middleware_1.authentication)(), (0, middleware_1.ResponseFormatter)(async (req, res, next) => {
+    const data = await user_service_1.default.deleteNotification(req.validated.params, req.user);
+    return { message: "Notification deleted successfully.", data };
 }));
 router.get("/followers/:id", (0, middleware_1.validation)(user_validation_1.getFollowSchema), (0, middleware_1.authentication)(), (0, middleware_1.ResponseFormatter)(async (req, res, next) => {
     const followers = await user_service_1.default.getFollowers(req.validated.params, req.validated.query, req.user);

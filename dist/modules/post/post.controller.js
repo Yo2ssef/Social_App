@@ -26,16 +26,8 @@ router.get("/all", (0, middleware_1.authentication)(), (0, middleware_1.validati
     return { data };
 }));
 router.post("/reaction/:id", (0, middleware_1.authentication)(), (0, middleware_1.validation)(post_validation_1.reactionSchema), (0, middleware_1.ResponseFormatter)(async (req, res, next) => {
-    const data = await post_service_1.default.addReaction(req.user, req.validated.params, req.validated.body);
-    return { status: 201, message: "Reaction added successfully", data };
-}));
-router.patch("/reaction/:id", (0, middleware_1.authentication)(), (0, middleware_1.validation)(post_validation_1.reactionSchema), (0, middleware_1.ResponseFormatter)(async (req, res, next) => {
-    const data = await post_service_1.default.updateReaction(req.user, req.validated.params, req.validated.body);
-    return { message: "Reaction updated successfully", data };
-}));
-router.delete("/reaction/:id", (0, middleware_1.authentication)(), (0, middleware_1.validation)(post_validation_1.getPostSchema), (0, middleware_1.ResponseFormatter)(async (req, res, next) => {
-    const data = await post_service_1.default.deleteReaction(req.user, req.validated.params);
-    return { message: "Reaction deleted successfully", data };
+    const { result, message, status } = await post_service_1.default.toggleReaction(req.user, req.validated.params, req.validated.body);
+    return { status, message, data: result };
 }));
 router.patch("/:id", (0, middleware_1.authentication)(), (0, middleware_1.uploadMiddleware)({
     multerMiddleware: (0, utils_1.localFileUpload)({

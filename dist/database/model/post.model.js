@@ -3,10 +3,10 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.PostModel = void 0;
+exports.PostModel = exports.reactionSchema = void 0;
 const mongoose_1 = __importDefault(require("mongoose"));
 const enum_1 = require("../../common/enum");
-const reactionSchema = new mongoose_1.default.Schema({
+exports.reactionSchema = new mongoose_1.default.Schema({
     createdBy: {
         type: mongoose_1.default.Schema.Types.ObjectId,
         ref: "User",
@@ -44,12 +44,13 @@ const postSchema = new mongoose_1.default.Schema({
             ref: "User"
         }],
     allowShare: Boolean,
+    allowComments: Boolean,
     privacy: {
         type: Number,
         enum: enum_1.PrivacyEnum,
         default: enum_1.PrivacyEnum.PUBLIC
     },
-    reactions: [reactionSchema]
+    reactions: [exports.reactionSchema]
 }, {
     timestamps: true,
     id: false,
@@ -62,6 +63,7 @@ const postSchema = new mongoose_1.default.Schema({
 postSchema.virtual("comments", {
     ref: "Comment",
     localField: "_id",
-    foreignField: "postId"
+    foreignField: "postId",
+    justOne: true
 });
 exports.PostModel = mongoose_1.default.models.Post || mongoose_1.default.model("Post", postSchema);

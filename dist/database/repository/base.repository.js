@@ -86,6 +86,20 @@ class DatabaseRepository {
         }).exec();
     }
     async findOneAndUpdate({ filter, update, options }) {
+        if (Array.isArray(update)) {
+            return await this.model.findOneAndUpdate(filter, {
+                ...update,
+                $inc: {
+                    ...(update.$inc || {}),
+                    versionData: 1
+                }
+            }, {
+                returnDocument: "after",
+                runValidators: true,
+                ...options,
+                updatePipeline: true
+            }).exec();
+        }
         return await this.model.findOneAndUpdate(filter, {
             ...update,
             $inc: {

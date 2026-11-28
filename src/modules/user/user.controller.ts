@@ -1,6 +1,6 @@
 import { NextFunction, Request, Response, Router } from 'express';
 import { authentication, uploadMiddleware, validation, ResponseFormatter } from '../../middleware';
-import { allUsersSchema, coverImageSchema, getFollowSchema, getNotificationSchema, getUserSchema, suggestionsSchema, userDataSchemaToUpdate, userProfileImageSchema, } from './user.validation';
+import { allUsersSchema, coverImageSchema, getFollowSchema, getNotificationSchema, getUserSchema, seenNotificationSchema, suggestionsSchema, userDataSchemaToUpdate, userProfileImageSchema, } from './user.validation';
 import userService from './user.service'
 import { localFileUpload } from '../../common/utils';
 import { StorageApproachEnum } from '../../common/enum';
@@ -78,17 +78,25 @@ router.get("/notification",
     validation(getNotificationSchema),
     authentication(),
     ResponseFormatter(async (req: Request, res: Response, next: NextFunction) => {
-        const notifications = await userService.getNotifications(req.validated.query, req.user)
-        return { data: notifications }
+        const data = await userService.getNotifications(req.validated.query, req.user)
+        return { data }
     })
 )
 
-router.patch("/notification/:id",
+router.patch("/notification/:id",   
+    validation(seenNotificationSchema),
+    authentication(),
+    ResponseFormatter(async (req: Request, res: Response, next: NextFunction) => {
+        const { message } = await userService.readNotification(req.validated.params, req.validated.body, req.user)
+        return { message }
+    })
+)
+router.delete("/notification/:id",
     validation(getUserSchema),
     authentication(),
     ResponseFormatter(async (req: Request, res: Response, next: NextFunction) => {
-        const data = await userService.redNotification(req.validated.params, req.user)
-        return { data }
+        const data = await userService.deleteNotification(req.validated.params, req.user)
+        return { message: "Notification deleted successfully.", data }
     })
 )
 

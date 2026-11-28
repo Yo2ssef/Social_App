@@ -305,7 +305,7 @@ class AuthService {
                 }
                 message = "Logged out from all sessions successfully.";
                 break;
-            default:
+            case enum_1.LogoutEnum.ONE:
                 await Promise.all([
                     await this.tokenService.createRevokeToken({ payload }),
                     ...(FCM ? [await this.notificationService.removeFCM({
@@ -315,6 +315,8 @@ class AuthService {
                 ]);
                 message = "Logged out from current session successfully.";
                 break;
+            default:
+                throw new exception_1.BadRequestException("Invalid logout action.");
         }
         return { user, message };
     }

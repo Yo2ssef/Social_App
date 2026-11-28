@@ -3,10 +3,11 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getNotificationSchema = exports.getFollowSchema = exports.suggestionsSchema = exports.coverImageSchema = exports.userProfileImageSchema = exports.allUsersSchema = exports.getUserSchema = exports.userDataSchemaToUpdate = exports.tokenSchema = void 0;
+exports.seenNotificationSchema = exports.getNotificationSchema = exports.getFollowSchema = exports.suggestionsSchema = exports.coverImageSchema = exports.userProfileImageSchema = exports.allUsersSchema = exports.getUserSchema = exports.userDataSchemaToUpdate = exports.tokenSchema = void 0;
 const zod_1 = __importDefault(require("zod"));
 const utils_1 = require("../../common/utils");
-const { userName, phone, dateOfBirth, gender, jwt, id, file, page, limit } = utils_1.generalValidationFields;
+const enum_1 = require("../../common/enum");
+const { userName, phone, dateOfBirth, gender, jwt, id, file, page, limit, booleanFormData } = utils_1.generalValidationFields;
 const tokenSchema = (lang) => {
     return zod_1.default.object({
         token: jwt(lang)
@@ -78,8 +79,28 @@ const getNotificationSchema = (lang) => {
     return zod_1.default.object({
         query: zod_1.default.strictObject({
             page: page(lang),
-            limit: limit(lang)
+            limit: limit(lang),
+            isSeen: booleanFormData(lang).optional()
         })
     });
 };
 exports.getNotificationSchema = getNotificationSchema;
+const seenNotificationSchema = (lang) => {
+    return zod_1.default.object({
+        body: zod_1.default.object({
+            action: zod_1.default.enum(enum_1.NotificationSeenEnum).default(enum_1.NotificationSeenEnum.ONE).optional()
+        }),
+        params: zod_1.default.strictObject({
+            id: id(lang)
+        })
+    }).superRefine((data, ctx) => {
+        if (data.body.action === enum_1.NotificationSeenEnum.ONE && !data.params.id) {
+            ctx.addIssue({
+                code: "custom",
+                path: ["action", "params"],
+                message: "Notification ID is required when action is set to ONE.",
+            });
+        }
+    });
+};
+exports.seenNotificationSchema = seenNotificationSchema;

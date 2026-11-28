@@ -84,6 +84,13 @@ export const generalValidationFields = {
             "يجب أن يكون المحتوى بين 2 و 50000 حرف."
     }).min(2).max(50000),
 
+    booleanFormData: (lang: languageEnum) => z.stringbool({
+        error: lang == languageEnum.EN ?
+            "Must be a boolean value (true or false)." :
+            "يجب أن تكون قيمة منطقية (true أو false).",
+        truthy: ["true"], falsy: ["false"]
+    }),
+
     fcmToken: (lang: languageEnum) => z.string({
         error: lang == languageEnum.EN ?
             "FCM token is required." :
@@ -93,8 +100,9 @@ export const generalValidationFields = {
     page: (lang: languageEnum) => z.coerce.number({
         error: lang == languageEnum.EN ? "Invalid page number" : "رقم الصفحة غير صالح"
     }).default(1),
-    
+
     limit: (lang: languageEnum) => z.coerce.number({
         error: lang == languageEnum.EN ? "Invalid limit number" : "رقم الحد غير صالح"
-    }).default(5)
+    }).default(5),
+
 }

@@ -41,26 +41,8 @@ router.post("/reaction/:id",
     authentication(),
     validation(reactionSchema),
     ResponseFormatter(async (req: Request, res: Response, next: NextFunction) => {
-        const data = await postService.addReaction(req.user, req.validated.params, req.validated.body)
-        return { status: 201, message: "Reaction added successfully", data }
-    })
-)
-
-router.patch("/reaction/:id",
-    authentication(),
-    validation(reactionSchema),
-    ResponseFormatter(async (req: Request, res: Response, next: NextFunction) => {
-        const data = await postService.updateReaction(req.user, req.validated.params, req.validated.body)
-        return { message: "Reaction updated successfully", data }
-    })
-)
-
-router.delete("/reaction/:id",
-    authentication(),
-    validation(getPostSchema),
-    ResponseFormatter(async (req: Request, res: Response, next: NextFunction) => {
-        const data = await postService.deleteReaction(req.user, req.validated.params)
-        return { message: "Reaction deleted successfully", data }
+        const { result, message, status } = await postService.toggleReaction(req.user, req.validated.params, req.validated.body)
+        return { status, message, data: result }
     })
 )
 

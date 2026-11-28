@@ -25,7 +25,7 @@ const notificationSchema = new mongoose_1.default.Schema({
         type: String,
         required: true
     },
-    isRead: {
+    isSeen: {
         type: Boolean,
         default: false
     }

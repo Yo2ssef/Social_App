@@ -15,6 +15,7 @@ export interface IPost {
     reactions?: IReaction[];
     privacy?: PrivacyEnum;
     allowShare: boolean;
+    allowComments:boolean;
     createdAt?: string;
     updatedAt?: string;
 }

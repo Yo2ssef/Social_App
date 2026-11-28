@@ -61,7 +61,7 @@ export abstract class DatabaseRepository<T> {
     }): Promise<IPaginate<HydratedDocument<T>>> {
         const skip = (page - 1) * limit
         const [count, docs] = await Promise.all([
-            this.countDocuments({filter}),
+            this.countDocuments({ filter }),
             this.find({
                 filter,
                 options: {
@@ -184,6 +184,24 @@ export abstract class DatabaseRepository<T> {
         update: UpdateQuery<T>,
         options?: QueryOptions<T> | null
     }): Promise<HydratedDocument<T> | FlattenMaps<T> | undefined | null> {
+        if (Array.isArray(update)) {
+            return await this.model.findOneAndUpdate(
+                filter,
+                {
+                    ...update,
+                    $inc: {
+                        ...((update as UpdateQuery<T>).$inc || {}),
+                        versionData: 1
+                    }
+                },
+                {
+                    returnDocument: "after",
+                    runValidators: true,
+                    ...options,
+                    updatePipeline: true
+                }
+            ).exec()
+        }
         return await this.model.findOneAndUpdate(
             filter,
             {

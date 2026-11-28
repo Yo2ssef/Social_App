@@ -110,7 +110,7 @@ class TokenService {
             throw new exception_1.UnauthorizedException("Token has been revoked, please login again.");
         }
         const user = await this.userRepository.findById({
-            id: (0, utils_1.toObjectID)(payload.sub),
+            id: (0, utils_1.toObjectId)(payload.sub),
         });
         if (!user) {
             throw new exception_1.NotFoundException("User not found.");

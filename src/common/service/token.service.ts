@@ -7,7 +7,7 @@ import { cacheService, CacheService } from './index';
 import { RoleUserEnum, TokenTypeEnum } from '../enum';
 import { JwtPayloadType, IdType } from '../types';
 import { BadRequestException, NotFoundException, UnauthorizedException } from '../exception';
-import { toObjectID } from '../utils';
+import { toObjectId } from '../utils';
 import { ISignatures } from '../interface';
 
 export class TokenService {
@@ -148,7 +148,7 @@ export class TokenService {
         }
 
         const user = await this.userRepository.findById({
-            id: toObjectID(payload.sub),
+            id: toObjectId(payload.sub),
         })
         if (!user) {
             throw new NotFoundException("User not found.");

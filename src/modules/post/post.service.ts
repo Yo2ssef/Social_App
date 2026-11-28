@@ -2,18 +2,20 @@ import { BadRequestException, NotFoundException } from '../../common/exception';
 import { IPaginate } from '../../common/interface';
 import { cloudService, CloudService, notificationService, NotificationService } from '../../common/service';
 import { FileType, ObjectIdType } from '../../common/types';
-import { HPost, HUser, notificationRepository, NotificationRepository, postRepository, PostRepository, UserRepository, userRepository, } from '../../database';
-import { CreatePostDto, GetPostsUserDto, UpdatePostDto, ReactionDto } from './dto';
-import { generateObjectId, toObjectID } from '../../common/utils';
+import { CommentRepository, commentRepository, HPost, HUser, notificationRepository, NotificationRepository, postRepository, PostRepository, UserRepository, userRepository, } from '../../database';
+import { CreatePostDto, GetPostsUserDto, UpdatePostDto, ReactionDto } from './dto/post.dto';
+import { generateObjectId, toObjectId } from '../../common/utils';
 import { NotificationTypeEnum } from '../../common/enum';
 class PostService {
     private readonly postRepository: PostRepository;
+    private readonly commentRepository: CommentRepository;
     private readonly userRepository: UserRepository;
     private readonly cloudService: CloudService;
     private readonly notificationService: NotificationService;
     private readonly notificationRepository: NotificationRepository;
     constructor() {
         this.postRepository = postRepository;
+        this.commentRepository = commentRepository;
         this.userRepository = userRepository;
         this.cloudService = cloudService;
         this.notificationRepository = notificationRepository
@@ -22,20 +24,34 @@ class PostService {
     private selectsUser(): string {
         return "_id firstName lastName image coverImage isPrivate"
     }
+    private async checkMentions(mentions: string[]) {
+        if (!mentions.length) return;
+        const mentionedUsers = await this.userRepository.find({
+            filter: { _id: { $in: mentions } }
+        })
+        if (mentionedUsers?.length !== mentions.length) {
+            throw new NotFoundException("One or more mentioned users do not exist.");
+        }
+    }
+    private checkRemoveMentions(
+        currentMentions: ObjectIdType[],
+        removeMentions: string[]
+    ) {
+        if (!removeMentions.length) return
+        const currentMentionsSet = new Set(currentMentions.map(id => id.toString()))
+        const invalidMentions = removeMentions.filter(id => !currentMentionsSet.has(id))
+
+        if (invalidMentions.length) {
+            throw new BadRequestException("One or more users are not mentioned in this post.")
+        }
+    }
 
     async createPost(
         user: HUser,
-        { content, allowShare, mentions, privacy }: CreatePostDto["body"],
-        { files }: CreatePostDto
+        { content, allowShare, mentions, privacy, allowComments }: CreatePostDto["body"],
+        files: CreatePostDto["files"]
     ) {
-        if (mentions?.length) {
-            const mentionedUsers = await this.userRepository.find({
-                filter: { _id: { $in: mentions } }
-            })
-            if (mentionedUsers?.length !== mentions.length) {
-                throw new NotFoundException("One or more mentioned users do not exist.");
-            }
-        }
+        await this.checkMentions(mentions ?? [])
         const postId = generateObjectId();
         const attachments = files?.length
             ? await this.cloudService.uploadAssets({
@@ -50,18 +66,21 @@ class PostService {
                 createdBy: user._id,
                 content,
                 allowShare,
+                allowComments,
                 mentions,
                 privacy,
                 attachments
             }
         });
-
+        if (!post) {
+            throw new BadRequestException("Failed to create post.");
+        }
         if (mentions?.length) {
             const contentNotification = `${user.firstName} ${user.lastName} mentioned you in a post.`;
             await this.notificationRepository.create({
                 data: mentions.map(mention => ({
                     senderId: user._id,
-                    recipientId: toObjectID(mention),
+                    recipientId: toObjectId(mention),
                     typeNotification: NotificationTypeEnum.MENTION_POST,
                     targetId: postId,
                     contentNotification
@@ -85,10 +104,23 @@ class PostService {
         const posts = await this.postRepository.paginate({
             filter: { createdBy: user._id },
             options: {
-                populate: {
-                    path: "createdBy",
-                    select: this.selectsUser(),
-                },
+                populate: [
+                    {
+                        path: "createdBy",
+                        select: this.selectsUser(),
+                    },
+                    {
+                        path: "comments",
+                        populate: [
+                            {
+                                path: "replies",
+                                populate: { path: "createdBy", select: this.selectsUser() },
+                                perDocumentLimit: 1
+                            },
+                            { path: "createdBy", select: this.selectsUser() }
+                        ]
+                    }
+                ],
                 sort: { createdAt: -1 }
             },
             select: "",
@@ -102,10 +134,23 @@ class PostService {
         const post = await this.postRepository.findById({
             id,
             options: {
-                populate: {
-                    path: "createdBy",
-                    select: this.selectsUser()
-                }
+                populate: [
+                    {
+                        path: "createdBy",
+                        select: this.selectsUser(),
+                    },
+                    {
+                        path: "comments",
+                        populate: [
+                            {
+                                path: "replies",
+                                populate: { path: "createdBy", select: this.selectsUser(), },
+                                perDocumentLimit: 1
+                            },
+                            { path: "createdBy", select: this.selectsUser(), }
+                        ]
+                    }
+                ],
             }
         })
         if (!post) {
@@ -116,37 +161,113 @@ class PostService {
 
     async updatePost(
         user: HUser,
-        { content, allowShare, privacy }: UpdatePostDto["body"],
+        {
+            content,
+            allowShare,
+            privacy,
+            allowComments,
+            mentions,
+            removeAttachments,
+            removeMentions
+        }: UpdatePostDto["body"],
         { id }: UpdatePostDto["params"],
         files: UpdatePostDto["files"]
     ) {
         const post = await this.postRepository.findOne({
-            filter: { _id: id, createdBy: user._id.toString() }
-        });
+            filter: { _id: id, createdBy: user._id }
+        })
         if (!post) {
-            throw new BadRequestException("Post not found or you are not authorized to update this post.");
+            throw new NotFoundException("Post not found or you are not authorized to update this post.");
         }
-        const attachments = files ?
+
+        this.checkRemoveMentions(post.mentions ?? [], removeMentions ?? [])
+
+        const currentMentionsCount = post.mentions?.length ?? 0
+
+        const finalMentionsCount =
+            currentMentionsCount
+            - (removeMentions?.length ?? 0)
+            + (mentions?.filter(id => !post.mentions?.some(currentId => currentId.toString() === id)).length ?? 0)
+
+        if (finalMentionsCount > 5) {
+            throw new BadRequestException("Maximum 5 mentions allowed.")
+        }
+
+        await this.checkMentions(mentions ?? [])
+
+        removeAttachments = removeAttachments?.filter(ele => post.attachments?.includes(ele))
+        const attachmentsCount =
+            (post.attachments?.length ?? 0)
+            - (removeAttachments?.length ?? 0)
+            + (files?.length ?? 0)
+
+        if (attachmentsCount > 3) {
+            throw new BadRequestException("Total attachments cannot exceed 3.");
+        }
+
+        const postContent = content ?? post.content
+        if (!postContent?.length && !attachmentsCount) {
+            throw new BadRequestException("Post must have content or attachments.")
+        }
+
+        const attachments = files?.length ?
             await this.cloudService.uploadAssets({
                 files: files as FileType[],
-                path: `Posts/${id}`
+                path: `Posts/${post._id.toString()}`
             })
             : undefined;
 
         const updatedPost = await this.postRepository.findOneAndUpdate({
-            filter: { _id: id, createdBy: user._id.toString() },
-            update: {
-                content,
-                allowShare,
-                privacy,
-                attachments: attachments ?? post.attachments,
-            }
+            filter: { _id: post._id, createdBy: user._id },
+            update: [
+                {
+                    $set: {
+                        content: postContent,
+                        allowShare: allowShare ?? post.allowShare,
+                        privacy: privacy ?? post.privacy,
+                        allowComments: allowComments ?? post.allowComments,
+                        mentions: {
+                            $setUnion: [
+                                {
+                                    $setDifference: [
+                                        { $ifNull: ["$mentions", []] },
+                                        removeMentions?.map(id => toObjectId(id)) ?? []
+                                    ]
+                                },
+                                mentions?.map(id => toObjectId(id)) ?? []
+                            ]
+                        },
+                        attachments: {
+                            $setUnion: [
+                                {
+                                    $setDifference: [
+                                        { $ifNull: ["$attachments", []] },
+                                        removeAttachments ?? []
+                                    ]
+                                },
+                                attachments ?? []
+                            ]
+                        }
+                    }
+                }
+            ]
         });
-
-        if (attachments && post.attachments?.length) {
-            await this.cloudService.deleteAssets({ Keys: post.attachments as string[] });
+        if (!updatedPost) {
+            throw new NotFoundException("Post update failed.");
         }
-        return updatedPost
+        if (removeAttachments?.length) {
+            await this.cloudService.deleteAssets({ Keys: removeAttachments as string[] });
+        }
+        return {
+            updatedPost,
+            content,
+            allowShare,
+            privacy,
+            allowComments,
+            mentions,
+            removeAttachments,
+            removeMentions
+        }
     }
 
     async deletePost(user: HUser, { id }: { id: ObjectIdType }): Promise<HPost> {
@@ -162,100 +283,68 @@ class PostService {
         await Promise.all([
             ...(deletedPost.attachments?.length ?
                 [this.cloudService.deleteAssets({ Keys: deletedPost.attachments })]
-                : []),
-            this.cloudService.deleteFilesDir({ prefix: `Comments/${deletedPost._id.toString()}` })
+                : []
+            ),
+            this.cloudService.deleteFilesDir({ prefix: `Comments/${deletedPost._id.toString()}` }),
+            this.commentRepository.deleteMany({ filter: { postId: deletedPost._id } }),
+            this.notificationRepository.deleteMany({ filter: { targetId: deletedPost._id } })
         ]);
 
         return deletedPost
     }
 
-    async addReaction(
+    async toggleReaction(
         user: HUser,
         { id }: ReactionDto["params"],
         { reaction }: ReactionDto["body"]
     ) {
-        const post = await this.postRepository.findOneAndUpdate({
+        const post = await this.postRepository.findOne({
             filter: {
-                _id: toObjectID(id),
-                "reactions.createdBy": { $ne: user._id }
+                _id: toObjectId(id)
             },
-            update: {
+            projection: { reactions: { $elemMatch: { createdBy: user._id } } }
+        });
+        if (!post) {
+            throw new NotFoundException("Post not found.");
+        }
+        const existingReaction = post?.reactions?.[0]?.reaction;
+        let update;
+        let message: string;
+        let status: number;
+        if (!existingReaction) {
+            update = {
                 $push: {
                     reactions: { createdBy: user._id, reaction }
                 }
-            }
-        })
-
-        if (!post) {
-            throw new BadRequestException("Post not found or reaction already exists.");
-        }
-        await Promise.all([
-            this.notificationRepository.createOne({
-                data: {
-                    senderId: user._id,
-                    recipientId: post.createdBy,
-                    typeNotification: NotificationTypeEnum.REACTION_POST,
-                    targetId: post._id
+            };
+            message = "Reaction added successfully.";
+            status = 201;
+        } else if (existingReaction === reaction) {
+            update = {
+                $pull: {
+                    reactions: { createdBy: user._id }
                 }
-            }),
-            this.notificationService.sendNotifications({
-                tokens: await this.notificationService.getFCMsByUser({ userId: post.createdBy }),
-                notification: {
-                    title: `${user.firstName} ${user.lastName} reacted ${reaction} to your post`,
-                    body: "Check it out!",
-                }
-            })
-        ])
-        return post
-    }
-
-    async updateReaction(
-        user: HUser,
-        { id }: ReactionDto["params"],
-        { reaction }: ReactionDto["body"]
-    ) {
-        const post = await this.postRepository.findOneAndUpdate({
-            filter: {
-                _id: toObjectID(id),
-                "reactions.createdBy": user._id
-            },
-            update: {
+            };
+            message = "Reaction removed successfully.";
+            status = 200;
+        } else {
+            update = {
                 $set: {
                     "reactions.$.reaction": reaction
                 }
-            }
-        });
-
-        if (!post) {
-            throw new BadRequestException("Post not found or reaction does not exist.");
+            };
+            message = "Reaction updated successfully.";
+            status = 200;
         }
 
-        return post;
-    }
-
-    async deleteReaction(
-        user: HUser,
-        { id }: ReactionDto["params"]
-    ) {
-        const post = await this.postRepository.findOneAndUpdate({
+        const result = await this.postRepository.updateOne({
             filter: {
-                _id: toObjectID(id),
-                "reactions.createdBy": user._id
+                _id: toObjectId(id),
+                ...(existingReaction ? { "reactions.createdBy": user._id } : {})
             },
-            update: {
-                $pull: {
-                    reactions: {
-                        createdBy: user._id
-                    }
-                }
-            }
+            update
         });
-
-        if (!post) {
-            throw new BadRequestException("Post not found or reaction does not exist.");
-        }
-
-        return post;
+        return { result, message, status };
     }
 }
 export default new PostService()
